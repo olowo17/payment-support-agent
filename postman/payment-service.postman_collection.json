@@ -1,0 +1,311 @@
+{
+  "info": {
+    "name": "Payment service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
+    },
+    {
+      "key": "refundId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Create a 50.00 payment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('paymentId', pm.response.json().id);",
+              "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/payments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"customerId\":\"customer-1\",\"amount\":50.00,\"currency\":\"GBP\"}"
+        }
+      }
+    },
+    {
+      "name": "2. Refund 20.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('refundId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":20.00}"
+        }
+      }
+    },
+    {
+      "name": "3. Send the same refund again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200', () => pm.response.to.have.status(200));",
+              "pm.test('returns the original refund', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('refundId')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":20.00}"
+        }
+      }
+    },
+    {
+      "name": "4. Same key, different amount",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":10.00}"
+        }
+      }
+    },
+    {
+      "name": "5. Refund more than is left",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 422', () => pm.response.to.have.status(422));",
+              "pm.test('only 30.00 is left', () => pm.expect(pm.response.json().detail).to.include('only 30.00 is left'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":30.01}"
+        }
+      }
+    },
+    {
+      "name": "6. Unknown payment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/00000000-0000-0000-0000-000000000000/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":20.00}"
+        }
+      }
+    },
+    {
+      "name": "7. No idempotency key",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":20.00}"
+        }
+      }
+    },
+    {
+      "name": "8. Negative amount",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":-1}"
+        }
+      }
+    },
+    {
+      "name": "9. Fraction of a penny",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":10.005}"
+        }
+      }
+    }
+  ]
+}
