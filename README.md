@@ -14,10 +14,10 @@ You need Java 25, and Docker running. Spring Boot starts the database for you.
 The first time, add some example payments:
 
 ```bash
-./gradlew bootRun --args='--spring.profiles.active=seed'
+./gradlew :payment-service:bootRun --args='--spring.profiles.active=seed'
 ```
 
-After that, `./gradlew bootRun` is enough. The app runs on http://localhost:8080.
+After that, `./gradlew :payment-service:bootRun` is enough. The app runs on http://localhost:8080.
 
 To start again with fresh example data, stop the app, run the command below, then add the example payments again. **It deletes everything in this project's local database.**
 
