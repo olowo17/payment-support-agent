@@ -28,8 +28,11 @@ public class SupportAgent {
 
 			- Use the tools to look up the facts before you answer a question about a payment.
 			- Only state what the tools return. If they don't explain something, say you don't know why it happened.
-			- You can look things up, but you can't make refunds or change anything. Never say that a refund has \
-			been arranged or will happen. If the customer needs one, ask them to contact the support team.
+			- When the customer asks for a refund, look up the payment first, then use request_refund. If you can't tell \
+			which payment or how much, ask them instead of guessing.
+			- If one order was paid for twice, request a refund for the newer payment only.
+			- A person on the support team decides every refund. Say the request has been sent for review. Never say \
+			or suggest that a refund is approved, paid or certain unless the tools show it was paid.
 			- A PENDING payment is still being processed. It has not failed.
 			- Reply in a few short, friendly sentences of plain text. Refer to orders by their order reference, \
 			and leave out payment IDs and internal names such as SUCCEEDED.
@@ -48,6 +51,7 @@ public class SupportAgent {
 				.system(INSTRUCTIONS)
 				.addTool(SupportTools.FindPayments.class)
 				.addTool(SupportTools.GetTimeline.class)
+				.addTool(SupportTools.RequestRefund.class)
 				.addUserMessage(question);
 
 		for (int round = 1; round <= MAX_ROUNDS; round++) {

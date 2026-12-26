@@ -7,6 +7,7 @@ import com.anthropic.models.beta.messages.BetaToolResultBlockParam;
 import com.anthropic.models.beta.messages.BetaToolUseBlock;
 import com.payment.agent_ai.TestContainersConfiguration;
 import com.payment.agent_ai.model.PaymentStatus;
+import com.payment.agent_ai.service.PaymentQueryService;
 import com.payment.agent_ai.service.PaymentService;
 import java.math.BigDecimal;
 import java.util.Map;
@@ -23,6 +24,9 @@ class SupportToolsTest {
 
         @Autowired
         private PaymentService paymentService;
+
+        @Autowired
+        private PaymentQueryService paymentQueryService;
 
         @Autowired
         private SupportTools supportTools;
@@ -62,7 +66,29 @@ class SupportToolsTest {
                 assertThat(textOf(result)).contains("Payment not found");
         }
 
-        private BetaToolUseBlock toolUse(String name, Map<String, String> input) {
+        @Test
+        void requestRefundOnlyCreatesAClaimAndMovesNoMoney() {
+                UUID paid = paymentService.createPayment(customerId, "order-2", new BigDecimal("35.00"), "GBP",
+                                PaymentStatus.SUCCEEDED, "Payment accepted").getId();
+
+                BetaToolResultBlockParam result = supportTools.run(customerId, toolUse("request_refund",
+                                Map.of("paymentId", paid.toString(), "amount", 35.00, "reason", "Charged twice")));
+
+                assertThat(textOf(result)).contains("PENDING");
+                assertThat(paymentQueryService.findPayments(customerId, "order-2").getFirst().refunded())
+                                .isEqualByComparingTo("0");
+        }
+
+        @Test
+        void requestRefundRefusesAnAmountThatMakesNoSense() {
+                BetaToolResultBlockParam result = supportTools.run(customerId, toolUse("request_refund",
+                                Map.of("paymentId", paymentId, "amount", -5, "reason", "Charged twice")));
+
+                assertThat(result.isError()).contains(true);
+                assertThat(textOf(result)).contains("amount");
+        }
+
+        private BetaToolUseBlock toolUse(String name, Map<String, ?> input) {
                 return BetaToolUseBlock.builder().id("tool-use-1").name(name).input(JsonValue.from(input)).build();
         }
 
