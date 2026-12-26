@@ -19,11 +19,15 @@ import com.payment.agent_ai.repository.RefundRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+
+import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 @Service
+@Validated
 @RequiredArgsConstructor
 public class RefundClaimService {
 
@@ -35,7 +39,9 @@ public class RefundClaimService {
 
 	/** Saves a claim for a person to look at. No money moves. */
 	@Transactional
-	public RefundClaim claim(String customerId, UUID paymentId, BigDecimal amount, String reason) {
+	public RefundClaim claim(String customerId, UUID paymentId,
+							 @NotNull @Positive @Digits(integer = 17, fraction = 2) BigDecimal amount,
+							 @NotBlank @Size(max = 500) String reason){
 		// Lock the payment, so two claims for it can't both be saved
 		Payment payment = paymentRepository.findByIdForUpdate(paymentId)
 				.filter(found -> found.getCustomerId().equals(customerId))

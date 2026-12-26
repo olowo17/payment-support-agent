@@ -88,6 +88,15 @@ class SupportToolsTest {
                 assertThat(textOf(result)).contains("amount");
         }
 
+        @Test
+        void anOrderReferenceAsPaymentIdIsAnErrorClaudeCanRead() {
+                BetaToolResultBlockParam result = supportTools.run(customerId,
+                        toolUse("get_timeline", Map.of("paymentId", "order-1004")));
+
+                assertThat(result.isError()).contains(true);
+                assertThat(textOf(result)).contains("find_payments");
+        }
+
         private BetaToolUseBlock toolUse(String name, Map<String, ?> input) {
                 return BetaToolUseBlock.builder().id("tool-use-1").name(name).input(JsonValue.from(input)).build();
         }

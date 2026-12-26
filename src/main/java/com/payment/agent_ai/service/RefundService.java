@@ -12,11 +12,17 @@ import com.payment.agent_ai.repository.RefundRepository;
 import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
+
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 @Service
+@Validated
 @RequiredArgsConstructor
 public class RefundService {
 
@@ -26,7 +32,8 @@ public class RefundService {
         private final PaymentEventRepository paymentEventRepository;
 
         @Transactional(noRollbackFor = {PaymentNotRefundableException.class, RefundExceedsPaymentException.class})
-        public RefundResult refund(UUID paymentId, String idempotencyKey, BigDecimal amount) {
+        public RefundResult refund(UUID paymentId, String idempotencyKey,
+                                   @NotNull @Positive @Digits(integer = 17, fraction = 2) BigDecimal amount) {
                 // 1. Lock the payment, so refunds on it run one at a time
                 Payment payment = paymentRepository.findByIdForUpdate(paymentId)
                                 .orElseThrow(() -> new PaymentNotFoundException(paymentId));
