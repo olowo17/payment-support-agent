@@ -21,6 +21,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/payments/*/refund-claims").hasRole("CUSTOMER")
 						.requestMatchers(HttpMethod.GET, "/payments", "/payments/*/timeline").hasRole("CUSTOMER")
 						.requestMatchers("/payments/**", "/refund-claims/**").hasRole("STAFF")
+						.requestMatchers("/mcp").hasRole("CUSTOMER")
 						// Anything new stays closed until someone adds a rule for it
 						.anyRequest().denyAll())
 				.httpBasic(Customizer.withDefaults())

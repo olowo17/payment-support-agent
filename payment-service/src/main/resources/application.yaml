@@ -1,6 +1,11 @@
 spring:
   application:
     name: agent-ai
+  ai:
+    mcp:
+      server:
+        name: payment-support
+        protocol: STATELESS
   jpa:
     open-in-view: false
     hibernate:
