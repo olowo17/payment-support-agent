@@ -1,0 +1,106 @@
+package com.payment.agent_ai.service;
+
+import com.payment.agent_ai.exception.PaymentNotFoundException;
+import com.payment.agent_ai.exception.PaymentNotRefundableException;
+import com.payment.agent_ai.exception.RefundClaimConflictException;
+import com.payment.agent_ai.exception.RefundClaimNotFoundException;
+import com.payment.agent_ai.exception.RefundExceedsPaymentException;
+import com.payment.agent_ai.model.Payment;
+import com.payment.agent_ai.model.PaymentEvent;
+import com.payment.agent_ai.model.PaymentEventType;
+import com.payment.agent_ai.model.PaymentStatus;
+import com.payment.agent_ai.model.RefundClaim;
+import com.payment.agent_ai.model.RefundClaimStatus;
+import com.payment.agent_ai.repository.PaymentEventRepository;
+import com.payment.agent_ai.repository.PaymentRepository;
+import com.payment.agent_ai.repository.RefundClaimRepository;
+import com.payment.agent_ai.repository.RefundRepository;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class RefundClaimService {
+
+	private final RefundClaimRepository refundClaimRepository;
+	private final PaymentRepository paymentRepository;
+	private final RefundRepository refundRepository;
+	private final PaymentEventRepository paymentEventRepository;
+	private final RefundService refundService;
+
+	/** Saves a claim for a person to look at. No money moves. */
+	@Transactional
+	public RefundClaim claim(String customerId, UUID paymentId, BigDecimal amount, String reason) {
+		// Lock the payment, so two claims for it can't both be saved
+		Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+				.filter(found -> found.getCustomerId().equals(customerId))
+				.orElseThrow(() -> new PaymentNotFoundException(paymentId));
+
+		if (refundClaimRepository.existsByPaymentIdAndStatus(paymentId, RefundClaimStatus.PENDING)) {
+			throw new RefundClaimConflictException("A refund claim for this payment is already waiting for a decision");
+		}
+
+		// Tell the customer now if it can't work. RefundService checks again when the money moves.
+		if (payment.getStatus() != PaymentStatus.SUCCEEDED) {
+			throw new PaymentNotRefundableException(payment.getStatus());
+		}
+		BigDecimal remaining = payment.getAmount().subtract(refundRepository.sumAmountByPaymentId(paymentId));
+		if (amount.compareTo(remaining) > 0) {
+			throw new RefundExceedsPaymentException(amount, remaining);
+		}
+
+		RefundClaim claim = refundClaimRepository.save(new RefundClaim(paymentId, amount, reason));
+		recordEvent(claim, PaymentEventType.REFUND_CLAIMED, "Refund of " + claim.getAmount() + " requested, waiting for a decision");
+		return claim;
+	}
+
+	@Transactional(readOnly = true)
+	public List<RefundClaim> findPending() {
+		return refundClaimRepository.findByStatusOrderByCreatedAt(RefundClaimStatus.PENDING);
+	}
+
+	/** Pays the refund. Approving twice pays once, because the claim's ID is the idempotency key. */
+	@Transactional(noRollbackFor = {PaymentNotRefundableException.class, RefundExceedsPaymentException.class})
+	public RefundClaim approve(UUID claimId, String staffId) {
+		RefundClaim claim = lock(claimId);
+		if (claim.getStatus() == RefundClaimStatus.APPROVED) {
+			return claim;
+		}
+		requirePending(claim);
+		refundService.refund(claim.getPaymentId(), "refund-claim-" + claim.getId(), claim.getAmount());
+		claim.decide(RefundClaimStatus.APPROVED, staffId);
+		return claim;
+	}
+
+	@Transactional
+	public RefundClaim reject(UUID claimId, String staffId) {
+		RefundClaim claim = lock(claimId);
+		if (claim.getStatus() == RefundClaimStatus.REJECTED) {
+			return claim;
+		}
+		requirePending(claim);
+		claim.decide(RefundClaimStatus.REJECTED, staffId);
+		recordEvent(claim, PaymentEventType.REFUND_REJECTED, "Refund of " + claim.getAmount() + " was reviewed and not approved");
+		return claim;
+	}
+
+	private RefundClaim lock(UUID claimId) {
+		return refundClaimRepository.findByIdForUpdate(claimId)
+				.orElseThrow(() -> new RefundClaimNotFoundException(claimId));
+	}
+
+	private void requirePending(RefundClaim claim) {
+		if (claim.getStatus() != RefundClaimStatus.PENDING) {
+			throw new RefundClaimConflictException("This refund claim was already " + claim.getStatus());
+		}
+	}
+
+	private void recordEvent(RefundClaim claim, PaymentEventType type, String detail) {
+		paymentEventRepository.save(new PaymentEvent(claim.getPaymentId(), type, detail));
+	}
+
+}

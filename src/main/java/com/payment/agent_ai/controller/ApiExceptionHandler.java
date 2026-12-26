@@ -4,6 +4,8 @@ import com.anthropic.errors.AnthropicException;
 import com.payment.agent_ai.exception.IdempotencyConflictException;
 import com.payment.agent_ai.exception.PaymentNotFoundException;
 import com.payment.agent_ai.exception.PaymentNotRefundableException;
+import com.payment.agent_ai.exception.RefundClaimConflictException;
+import com.payment.agent_ai.exception.RefundClaimNotFoundException;
 import com.payment.agent_ai.exception.RefundExceedsPaymentException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -49,5 +51,15 @@ public class ApiExceptionHandler {
                 log.error("Claude call failed", e);
                 return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "The support assistant is unavailable right now");
         }
+
+	@ExceptionHandler
+	ProblemDetail handle(RefundClaimNotFoundException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+	}
+
+	@ExceptionHandler
+	ProblemDetail handle(RefundClaimConflictException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+	}
 
 }
