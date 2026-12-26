@@ -1,6 +1,6 @@
 # Payment support agent
 
-A learning project: a payment service with a support agent that uses Claude to answer customers' questions about their payments.
+A payment service with a support agent that uses Claude to answer customers' questions about their payments.
 
 - **A refund sent twice pays only once.**
 - **Claude never moves money.** It can look up payments and ask for a refund, but a person approves every claim.
