@@ -7,3 +7,6 @@ services:
       POSTGRES_PASSWORD: local-only
     ports:
       - "5433:5432"
+    volumes:
+      # Runs once, when the database is first created
+      - ./postgres:/docker-entrypoint-initdb.d:ro

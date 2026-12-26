@@ -1,0 +1,25 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: support-agent
+  datasource:
+    url: jdbc:postgresql://localhost:5433/support
+    username: support
+    password: local-only
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 10s
+
+payment-service:
+  url: http://localhost:8080
+
+# For the made-up users in TestUsers. Never deploy with these.
+test-users:
+  password: local-only
