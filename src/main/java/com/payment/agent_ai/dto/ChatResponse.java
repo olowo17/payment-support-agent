@@ -1,4 +1,6 @@
 package com.payment.agent_ai.dto;
 
-public record ChatResponse(String reply) {
+import java.util.UUID;
+
+public record ChatResponse(UUID conversationId, String reply) {
 }

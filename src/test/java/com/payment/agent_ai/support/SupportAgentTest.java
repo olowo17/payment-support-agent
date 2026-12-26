@@ -13,9 +13,11 @@ import com.anthropic.models.beta.messages.BetaMessage;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.services.blocking.beta.MessageService;
 import com.payment.agent_ai.TestContainersConfiguration;
+import com.payment.agent_ai.model.ChatTurn;
 import com.payment.agent_ai.model.PaymentStatus;
 import com.payment.agent_ai.service.PaymentService;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,7 +59,7 @@ class SupportAgentTest {
 				{"type": "text", "text": "Your payment failed."}""");
 		when(messages.create(any(MessageCreateParams.class))).thenReturn(asksForPayments, answers);
 
-		String answer = supportAgent.answer(customerId, "What happened to my payment?");
+		String answer = supportAgent.answer(customerId, List.of(), "What happened to my payment?");
 
 		assertThat(answer).isEqualTo("Your payment failed.");
 		ArgumentCaptor<MessageCreateParams> requests = ArgumentCaptor.forClass(MessageCreateParams.class);
@@ -71,8 +73,23 @@ class SupportAgentTest {
 				{"type": "tool_use", "id": "tool-1", "name": "find_payments", "input": {"orderReference": null}}""");
 		when(messages.create(any(MessageCreateParams.class))).thenReturn(asksForPayments);
 
-		assertThat(supportAgent.answer("customer-1", "Hello")).startsWith("Sorry, I couldn't answer that");
+		assertThat(supportAgent.answer("customer-1", List.of(), "Hello")).startsWith("Sorry, I couldn't answer that");
 		verify(messages, times(6)).create(any(MessageCreateParams.class));
+	}
+
+	@Test
+	void sendsClaudeTheEarlierMessages() throws Exception {
+		BetaMessage answers = reply("end_turn", """
+				{"type": "text", "text": "Thanks, looking at order-1004."}""");
+		when(messages.create(any(MessageCreateParams.class))).thenReturn(answers);
+		ChatTurn earlier = new ChatTurn(UUID.randomUUID(), "customer-1", "I want a refund", "Which order is it for?");
+
+		supportAgent.answer("customer-1", List.of(earlier), "order-1004");
+
+		ArgumentCaptor<MessageCreateParams> request = ArgumentCaptor.forClass(MessageCreateParams.class);
+		verify(messages).create(request.capture());
+		assertThat(request.getValue().messages().toString())
+				.containsSubsequence("I want a refund", "Which order is it for?", "order-1004");
 	}
 
 	private BetaMessage reply(String stopReason, String content) throws Exception {

@@ -1,6 +1,7 @@
 package com.payment.agent_ai.controller;
 
 import com.anthropic.errors.AnthropicException;
+import com.payment.agent_ai.exception.ConversationNotFoundException;
 import com.payment.agent_ai.exception.IdempotencyConflictException;
 import com.payment.agent_ai.exception.PaymentNotFoundException;
 import com.payment.agent_ai.exception.PaymentNotRefundableException;
@@ -60,6 +61,11 @@ public class ApiExceptionHandler {
 	@ExceptionHandler
 	ProblemDetail handle(RefundClaimConflictException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+	}
+
+	@ExceptionHandler
+	ProblemDetail handle(ConversationNotFoundException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
 	}
 
 }

@@ -8,6 +8,7 @@ import com.anthropic.models.beta.messages.BetaOutputConfig;
 import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.BetaTextBlock;
 import com.anthropic.models.beta.messages.MessageCreateParams;
+import com.payment.agent_ai.model.ChatTurn;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +42,7 @@ public class SupportAgent {
 	private final AnthropicClient claude;
 	private final SupportTools supportTools;
 
-	public String answer(String customerId, String question) {
+	public String answer(String customerId, List<ChatTurn> history, String question) {
 		MessageCreateParams.Builder conversation = MessageCreateParams.builder()
 				.model("claude-opus-5-6")
 				.maxTokens(16000L)
@@ -51,8 +52,10 @@ public class SupportAgent {
 				.system(INSTRUCTIONS)
 				.addTool(SupportTools.FindPayments.class)
 				.addTool(SupportTools.GetTimeline.class)
-				.addTool(SupportTools.RequestRefund.class)
-				.addUserMessage(question);
+				.addTool(SupportTools.RequestRefund.class);
+
+		history.forEach(turn -> conversation.addUserMessage(turn.getQuestion()).addAssistantMessage(turn.getAnswer()));
+		conversation.addUserMessage(question);
 
 		for (int round = 1; round <= MAX_ROUNDS; round++) {
 			BetaMessage reply = claude.beta().messages().create(conversation.build());
@@ -61,7 +64,8 @@ public class SupportAgent {
 					reply.usage().inputTokens(), reply.usage().outputTokens());
 
 			if (BetaStopReason.END_TURN.equals(stopReason)) {
-				return textOf(reply);
+				String text = textOf(reply);
+				return text.isBlank() ? NO_ANSWER : text;
 			}
 			if (!BetaStopReason.TOOL_USE.equals(stopReason)) {
 				return NO_ANSWER;
