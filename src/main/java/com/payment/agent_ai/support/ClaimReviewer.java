@@ -14,7 +14,9 @@ import com.payment.agent_ai.exception.PaymentNotFoundException;
 import com.payment.agent_ai.model.Payment;
 import com.payment.agent_ai.model.Recommendation;
 import com.payment.agent_ai.model.RefundClaim;
+import com.payment.agent_ai.model.RefundClaimStatus;
 import com.payment.agent_ai.repository.PaymentRepository;
+import com.payment.agent_ai.repository.RefundClaimRepository;
 import com.payment.agent_ai.service.PaymentQueryService;
 import com.payment.agent_ai.service.RefundClaimService;
 import java.math.BigDecimal;
@@ -40,6 +42,10 @@ public class ClaimReviewer {
 			- REJECT when the facts contradict the claim, such as "charged twice" when only one payment succeeded, \
 			or when the extra payment was already refunded.
 			- UNSURE when the facts can't settle it, such as a damaged item or an order that never arrived.
+
+			Check the other claims for the same order. One refund is enough to fix one extra payment, so if several \
+			PENDING or APPROVED claims are about the same extra payment, only the oldest can be APPROVE. REJECT the \
+			others and say which claim already covers it. Ignore REJECTED claims.
 			""";
 
 	/** What Claude must answer with. */
@@ -50,8 +56,12 @@ public class ClaimReviewer {
 	}
 
 	/** What Claude is given. */
-	private record Facts(UUID claimedPaymentId, BigDecimal claimedAmount, String uncheckedReason,
-			List<PaymentSummary> paymentsForThisOrder, List<TimelineEntry> claimedPaymentTimeline) {
+	private record Facts(UUID claimId, UUID claimedPaymentId, BigDecimal claimedAmount, String uncheckedReason,
+			List<PaymentSummary> paymentsForThisOrder, List<ClaimSummary> claimsForThisOrderOldestFirst,
+			List<TimelineEntry> claimedPaymentTimeline) {
+	}
+
+	private record ClaimSummary(UUID claimId, UUID paymentId, BigDecimal amount, RefundClaimStatus status) {
 	}
 
 	private static final Review NO_REVIEW = new Review(Recommendation.UNSURE,
@@ -59,6 +69,7 @@ public class ClaimReviewer {
 
 	private final AnthropicClient claude;
 	private final RefundClaimService refundClaimService;
+	private final RefundClaimRepository refundClaimRepository;
 	private final PaymentRepository paymentRepository;
 	private final PaymentQueryService paymentQueryService;
 	private final JsonMapper jsonMapper;
@@ -73,8 +84,12 @@ public class ClaimReviewer {
 	private Facts factsFor(RefundClaim claim) {
 		Payment payment = paymentRepository.findById(claim.getPaymentId())
 				.orElseThrow(() -> new PaymentNotFoundException(claim.getPaymentId()));
-		return new Facts(payment.getId(), claim.getAmount(), claim.getReason(),
-				paymentQueryService.findPayments(payment.getCustomerId(), payment.getOrderReference()),
+		List<PaymentSummary> payments = paymentQueryService.findPayments(payment.getCustomerId(), payment.getOrderReference());
+		List<ClaimSummary> claims = refundClaimRepository
+				.findByPaymentIdInOrderByCreatedAt(payments.stream().map(PaymentSummary::paymentId).toList()).stream()
+				.map(c -> new ClaimSummary(c.getId(), c.getPaymentId(), c.getAmount(), c.getStatus()))
+				.toList();
+		return new Facts(claim.getId(), payment.getId(), claim.getAmount(), claim.getReason(), payments, claims,
 				paymentQueryService.getTimeline(payment.getCustomerId(), payment.getId()));
 	}
 

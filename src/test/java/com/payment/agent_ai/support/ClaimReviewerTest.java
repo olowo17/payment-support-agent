@@ -1,11 +1,12 @@
 package com.payment.agent_ai.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.core.ObjectMappers;
@@ -14,7 +15,6 @@ import com.anthropic.models.beta.messages.StructuredMessage;
 import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
 import com.anthropic.services.blocking.beta.MessageService;
 import com.payment.agent_ai.TestContainersConfiguration;
-import com.payment.agent_ai.exception.RefundClaimConflictException;
 import com.payment.agent_ai.model.PaymentStatus;
 import com.payment.agent_ai.model.Recommendation;
 import com.payment.agent_ai.model.RefundClaim;
@@ -25,16 +25,20 @@ import com.payment.agent_ai.service.RefundClaimService;
 import com.payment.agent_ai.support.ClaimReviewer.Review;
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @Import(TestContainersConfiguration.class)
 class ClaimReviewerTest {
 
@@ -55,15 +59,19 @@ class ClaimReviewerTest {
 	@Autowired
 	private ClaimReviewer claimReviewer;
 
+	@Autowired
+	private MockMvc mockMvc;
+
 	private final MessageService messages = mock(MessageService.class);
 
+	private String customerId;
 	private UUID firstPaymentId;
 	private UUID claimId;
 
 	@BeforeEach
 	void claimForADoubleCharge() {
 		when(claude.beta().messages()).thenReturn(messages);
-		String customerId = "customer-" + UUID.randomUUID();
+		customerId = "customer-" + UUID.randomUUID();
 		firstPaymentId = pay(customerId);
 		claimId = refundClaimService.claim(customerId, pay(customerId), THIRTY_FIVE, "Charged twice").getId();
 	}
@@ -93,14 +101,30 @@ class ClaimReviewerTest {
 	}
 
 	@Test
+	void givesClaudeTheOtherClaimsForTheOrder() throws Exception {
+		StructuredMessage<Review> approve = reply("end_turn");
+		when(messages.create(anyRequest())).thenReturn(approve);
+		UUID otherClaimId = refundClaimService.claim(customerId, firstPaymentId, THIRTY_FIVE, "Charged twice").getId();
+
+		claimReviewer.review(claimId);
+
+		ArgumentCaptor<StructuredMessageCreateParams<Review>> request = ArgumentCaptor.captor();
+		verify(messages).create(request.capture());
+		assertThat(request.getValue().rawParams().messages().toString()).contains(otherClaimId.toString());
+	}
+
+	/** Goes through a web request, because that's where open-in-view could bring back an old copy of the claim. */
+	@Test
 	void aDecisionMadeDuringTheReviewStands() throws Exception {
 		StructuredMessage<Review> approve = reply("end_turn");
 		when(messages.create(anyRequest())).thenAnswer(call -> {
-			refundClaimService.reject(claimId, "staff-1");
+			// Another thread, like another person's request
+			CompletableFuture.runAsync(() -> refundClaimService.reject(claimId, "staff-1")).join();
 			return approve;
 		});
 
-		assertThatThrownBy(() -> claimReviewer.review(claimId)).isInstanceOf(RefundClaimConflictException.class);
+		mockMvc.perform(post("/refund-claims/{claimId}/review", claimId)).andExpect(status().isConflict());
+
 		assertThat(refundClaimRepository.findById(claimId).orElseThrow().getStatus())
 				.isEqualTo(RefundClaimStatus.REJECTED);
 	}

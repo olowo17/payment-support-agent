@@ -20,4 +20,6 @@ public interface RefundClaimRepository extends JpaRepository<RefundClaim, UUID> 
 
 	List<RefundClaim> findByStatusOrderByCreatedAt(RefundClaimStatus status);
 
+	List<RefundClaim> findByPaymentIdInOrderByCreatedAt(List<UUID> paymentIds);
+
 }
