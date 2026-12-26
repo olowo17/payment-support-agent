@@ -7,6 +7,15 @@ A payment service with a support agent that uses Claude to answer customers' que
 
 Built with Java 25, Spring Boot, PostgreSQL and the Anthropic Java SDK.
 
+There are two apps:
+
+| App | Port | What it does |
+|---|---|---|
+| `payment-service` | 8080 | Payments, refunds, claims and the ledger. It knows nothing about Claude |
+| `support-agent` | 8081 | The chat and the claim reviewer. It uses Claude, and calls `payment-service` for everything about payments |
+
+Each has its own database, on the same PostgreSQL server.
+
 ## Run it
 
 You need Java 25, and Docker running. Spring Boot starts the database for you.
@@ -17,15 +26,21 @@ The first time, add some example payments:
 ./gradlew :payment-service:bootRun --args='--spring.profiles.active=seed'
 ```
 
-After that, `./gradlew :payment-service:bootRun` is enough. The app runs on http://localhost:8080.
+After that, `./gradlew :payment-service:bootRun` is enough.
 
-To start again with fresh example data, stop the app, run the command below, then add the example payments again. **It deletes everything in this project's local database.**
+Then start the agent in a second terminal. Start `payment-service` first, because it also starts the database:
+
+```bash
+./gradlew :support-agent:bootRun
+```
+
+To start again with fresh example data, stop both apps, run the command below, then add the example payments again. **It deletes everything in this project's local databases.**
 
 ```bash
 docker compose down -v
 ```
 
-The chat and the claim reviewer need a Claude Console account with credit. Everything else works without one.
+The chat and the claim reviewer need a Claude Console account with credit. Everything else works without one. Do this before you start `support-agent`:
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
@@ -33,7 +48,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 ## Test users
 
-Log in with Basic Auth. Every password is `local-only`.
+Log in with Basic Auth. Both apps have the same users, and every password is `local-only`.
 
 | User | Role | Their example payment |
 |---|---|---|
@@ -46,20 +61,27 @@ Log in with Basic Auth. Every password is `local-only`.
 
 ## Endpoints
 
+`payment-service`, on http://localhost:8080:
+
 | Request | Who | What it does |
 |---|---|---|
-| `POST /support/chat` | Customer | Ask the support agent a question |
+| `GET /payments` | Customer | List your payments. Add `?orderReference=order-1004` for one order |
+| `GET /payments/{paymentId}/timeline` | Customer | See what happened to one payment |
 | `POST /payments/{paymentId}/refund-claims` | Customer | Ask for a refund. No money moves |
 | `GET /refund-claims` | Staff | List the claims waiting for a decision |
-| `POST /refund-claims/{claimId}/review` | Staff | Ask Claude for advice on a claim |
+| `GET /refund-claims/{claimId}/facts` | Staff | See the facts about a waiting claim |
+| `PUT /refund-claims/{claimId}/recommendation` | Staff | Save advice on a claim |
 | `POST /refund-claims/{claimId}/approve` | Staff | Approve a claim and pay the refund |
 | `POST /refund-claims/{claimId}/reject` | Staff | Reject a claim |
 | `POST /payments` | Staff | Create a payment |
 | `POST /payments/{paymentId}/refunds` | Staff | Refund directly, without a claim. Needs an `Idempotency-Key` header |
-| `GET /payments` | Customer | List your payments. Add `?orderReference=order-1004` for one order |
-| `GET /payments/{paymentId}/timeline` | Customer | See what happened to one payment |
-| `GET /refund-claims/{claimId}/facts` | Staff | See the facts about a waiting claim |
-| `PUT /refund-claims/{claimId}/recommendation` | Staff | Save advice on a claim |
+
+`support-agent`, on http://localhost:8081:
+
+| Request | Who | What it does |
+|---|---|---|
+| `POST /support/chat` | Customer | Ask the support agent a question |
+| `POST /refund-claims/{claimId}/review` | Staff | Ask Claude for advice on a claim |
 
 There is also a Postman collection in `postman/`. It covers payments and direct refunds.
 
@@ -68,10 +90,10 @@ There is also a Postman collection in `postman/`. It covers payments and direct 
 This doesn't use Claude. Find one of Dan's payments:
 
 ```bash
-docker compose exec postgres psql -U payments -d payments -c "SELECT id, amount FROM payments WHERE customer_id = 'dan'"
+curl -u dan:local-only http://localhost:8080/payments
 ```
 
-Dan claims a refund. Replace `PAYMENT_ID` with an `id` from above:
+Dan claims a refund. Replace `PAYMENT_ID` with a `paymentId` from above:
 
 ```bash
 curl -u dan:local-only http://localhost:8080/payments/PAYMENT_ID/refund-claims \
@@ -90,7 +112,7 @@ Approve it again and it still pays only once.
 ## Talk to the agent
 
 ```bash
-curl -u dan:local-only http://localhost:8080/support/chat \
+curl -u dan:local-only http://localhost:8081/support/chat \
   -H 'Content-Type: application/json' \
   -d '{"message": "Why was I charged twice?"}'
 ```
@@ -118,7 +140,7 @@ Then log in as `sam` and review Dan's claim. The advice should be `APPROVE`. If 
 - **Paying once:** each refund has a unique key, and the payment is locked while it's being refunded. An approved claim uses its own ID in the key.
 - **Ledger:** every movement of money is saved as two entries that add up to zero.
 - **Events:** each payment has a timeline of what happened to it. Claude uses it to explain things.
-- **Support agent:** Claude has three tools: `find_payments`, `get_timeline` and `request_refund`. Our code supplies the customer's name from the login, so Claude can't choose whose payments it sees.
+- **Support agent:** Claude has three tools: `find_payments`, `get_timeline` and `request_refund`. The agent passes the customer's login on to `payment-service`, so Claude can't choose whose payments it sees.
 - **Limits:** a customer can send 20 messages an hour, and Claude sees only the last 10 turns of a conversation. Both keep the cost down.
 - **Reviewer:** our code gathers the facts, and Claude answers `APPROVE`, `REJECT` or `UNSURE`. It's only advice.
 
