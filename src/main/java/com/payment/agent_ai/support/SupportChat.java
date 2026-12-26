@@ -13,7 +13,10 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class SupportChat {
 
+	private static final int REMEMBERED_TURNS = 10;
+
 	private final ChatTurnRepository chatTurnRepository;
+	private final ChatLimiter chatLimiter;
 	private final SupportAgent supportAgent;
 
 	/** Starts a conversation when conversationId is null, otherwise carries on with that one. */
@@ -30,7 +33,10 @@ public class SupportChat {
 	}
 
 	private ChatResponse answer(String customerId, UUID conversationId, List<ChatTurn> history, String message) {
-		String reply = supportAgent.answer(customerId, history, message);
+		// Counted before asking Claude, because a failed answer can still cost money
+		chatLimiter.countMessage(customerId);
+		List<ChatTurn> recent = history.subList(Math.max(0, history.size() - REMEMBERED_TURNS), history.size());
+		String reply = supportAgent.answer(customerId, recent, message);
 		// Saved only once we have an answer, so a failed call leaves nothing half-finished
 		chatTurnRepository.save(new ChatTurn(conversationId, customerId, message, reply));
 		return new ChatResponse(conversationId, reply);

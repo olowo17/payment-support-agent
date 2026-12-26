@@ -115,6 +115,7 @@ Then log in as `sam` and review Dan's claim. The advice should be `APPROVE`. If 
 - **Ledger:** every movement of money is saved as two entries that add up to zero.
 - **Events:** each payment has a timeline of what happened to it. Claude uses it to explain things.
 - **Support agent:** Claude has three tools: `find_payments`, `get_timeline` and `request_refund`. Our code supplies the customer's name from the login, so Claude can't choose whose payments it sees.
+- **Limits:** a customer can send 20 messages an hour, and Claude sees only the last 10 turns of a conversation. Both keep the cost down.
 - **Reviewer:** our code gathers the facts, and Claude answers `APPROVE`, `REJECT` or `UNSURE`. It's only advice.
 
 ## Run the tests
@@ -129,5 +130,3 @@ Docker must be running. The tests use their own temporary database, and never ca
 
 - Replace the test users with real accounts, and use HTTPS.
 - Decide whether staff should still be able to refund without a claim. Direct refunds don't record who made them.
-- Limit how long a conversation can get, because the whole history is sent to Claude each time.
-- Limit how many messages a customer can send, because each one costs money.
