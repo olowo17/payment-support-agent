@@ -1,0 +1,73 @@
+package com.payment.agent_ai.support;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.anthropic.core.JsonValue;
+import com.anthropic.models.beta.messages.BetaToolResultBlockParam;
+import com.anthropic.models.beta.messages.BetaToolUseBlock;
+import com.payment.agent_ai.TestContainersConfiguration;
+import com.payment.agent_ai.model.PaymentStatus;
+import com.payment.agent_ai.service.PaymentService;
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+
+@SpringBootTest
+@Import(TestContainersConfiguration.class)
+class SupportToolsTest {
+
+        @Autowired
+        private PaymentService paymentService;
+
+        @Autowired
+        private SupportTools supportTools;
+
+        private String customerId;
+        private String paymentId;
+
+        @BeforeEach
+        void createFailedPayment() {
+                customerId = "customer-" + UUID.randomUUID();
+                paymentId = paymentService.createPayment(customerId, "order-1", new BigDecimal("50.00"), "GBP",
+                                PaymentStatus.FAILED, "Card declined").getId().toString();
+        }
+
+        @Test
+        void findPaymentsReturnsTheCustomersPayments() {
+                BetaToolResultBlockParam result = supportTools.run(customerId,
+                                toolUse("find_payments", Map.of("orderReference", "order-1")));
+
+                assertThat(textOf(result)).contains(paymentId, "FAILED");
+        }
+
+        @Test
+        void getTimelineSaysWhyAPaymentFailed() {
+                BetaToolResultBlockParam result = supportTools.run(customerId,
+                                toolUse("get_timeline", Map.of("paymentId", paymentId)));
+
+                assertThat(textOf(result)).contains("Card declined");
+        }
+
+        @Test
+        void anotherCustomersPaymentIsAnErrorClaudeCanRead() {
+                BetaToolResultBlockParam result = supportTools.run("someone-else",
+                                toolUse("get_timeline", Map.of("paymentId", paymentId)));
+
+                assertThat(result.isError()).contains(true);
+                assertThat(textOf(result)).contains("Payment not found");
+        }
+
+        private BetaToolUseBlock toolUse(String name, Map<String, String> input) {
+                return BetaToolUseBlock.builder().id("tool-use-1").name(name).input(JsonValue.from(input)).build();
+        }
+
+        private String textOf(BetaToolResultBlockParam result) {
+                return result.content().orElseThrow().asString();
+        }
+
+}
