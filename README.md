@@ -56,6 +56,10 @@ Log in with Basic Auth. Every password is `local-only`.
 | `POST /refund-claims/{claimId}/reject` | Staff | Reject a claim |
 | `POST /payments` | Staff | Create a payment |
 | `POST /payments/{paymentId}/refunds` | Staff | Refund directly, without a claim. Needs an `Idempotency-Key` header |
+| `GET /payments` | Customer | List your payments. Add `?orderReference=order-1004` for one order |
+| `GET /payments/{paymentId}/timeline` | Customer | See what happened to one payment |
+| `GET /refund-claims/{claimId}/facts` | Staff | See the facts about a waiting claim |
+| `PUT /refund-claims/{claimId}/recommendation` | Staff | Save advice on a claim |
 
 There is also a Postman collection in `postman/`. It covers payments and direct refunds.
 
