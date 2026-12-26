@@ -2,3 +2,4 @@ rootProject.name = 'payment-support-agent'
 
 include 'payment-service'
 include 'support-agent'
+include 'evals'

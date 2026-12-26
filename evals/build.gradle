@@ -1,0 +1,32 @@
+plugins {
+	id 'java'
+	id 'application'
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation platform('org.springframework.boot:spring-boot-dependencies:4.2.1')
+	implementation 'com.anthropic:anthropic-java:3.27.0'
+	implementation 'org.springframework:spring-web'
+	implementation 'tools.jackson.core:jackson-databind'
+	implementation 'org.testcontainers:testcontainers-postgresql'
+	runtimeOnly 'org.slf4j:slf4j-nop'
+}
+
+application {
+	mainClass = 'com.payment.evals.RunEvals'
+}
+
+tasks.named('run') {
+	dependsOn ':payment-service:bootJar', ':support-agent:bootJar'
+	workingDir = rootDir
+}
