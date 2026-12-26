@@ -40,12 +40,22 @@ public class RefundClaim {
 
 	private Instant createdAt;
 
+	@Enumerated(EnumType.STRING)
+	private Recommendation recommendation;
+
+	private String recommendationReason;
+
 	public RefundClaim(UUID paymentId, BigDecimal amount, String reason) {
 		this.paymentId = paymentId;
 		this.amount = amount.setScale(2, RoundingMode.UNNECESSARY);
 		this.reason = reason;
 		this.status = RefundClaimStatus.PENDING;
 		this.createdAt = Instant.now();
+	}
+
+	public void recommend(Recommendation recommendation, String reason) {
+		this.recommendation = recommendation;
+		this.recommendationReason = reason;
 	}
 
 	public void decide(RefundClaimStatus decision, String staffId) {

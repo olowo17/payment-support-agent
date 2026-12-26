@@ -9,6 +9,7 @@ import com.payment.agent_ai.model.Payment;
 import com.payment.agent_ai.model.PaymentEvent;
 import com.payment.agent_ai.model.PaymentEventType;
 import com.payment.agent_ai.model.PaymentStatus;
+import com.payment.agent_ai.model.Recommendation;
 import com.payment.agent_ai.model.RefundClaim;
 import com.payment.agent_ai.model.RefundClaimStatus;
 import com.payment.agent_ai.repository.PaymentEventRepository;
@@ -61,6 +62,23 @@ public class RefundClaimService {
 	@Transactional(readOnly = true)
 	public List<RefundClaim> findPending() {
 		return refundClaimRepository.findByStatusOrderByCreatedAt(RefundClaimStatus.PENDING);
+	}
+
+	@Transactional(readOnly = true)
+	public RefundClaim getPending(UUID claimId) {
+		RefundClaim claim = refundClaimRepository.findById(claimId)
+				.orElseThrow(() -> new RefundClaimNotFoundException(claimId));
+		requirePending(claim);
+		return claim;
+	}
+
+	/** Saves advice for the person deciding. If they decided in the meantime, their decision stands. */
+	@Transactional
+	public RefundClaim recommend(UUID claimId, Recommendation recommendation, String reason) {
+		RefundClaim claim = lock(claimId);
+		requirePending(claim);
+		claim.recommend(recommendation, reason);
+		return claim;
 	}
 
 	/** Pays the refund. Approving twice pays once, because the claim's ID is the idempotency key. */
