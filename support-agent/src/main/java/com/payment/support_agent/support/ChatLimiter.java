@@ -1,6 +1,6 @@
-package com.payment.agent_ai.support;
+package com.payment.support_agent.support;
 
-import com.payment.agent_ai.exception.ChatLimitException;
+import com.payment.support_agent.exception.ChatLimitException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;

@@ -18,7 +18,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						// Lets Spring show its own error responses, such as a 400
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-						.requestMatchers(HttpMethod.POST, "/support/chat", "/payments/*/refund-claims").hasRole("CUSTOMER")
+						.requestMatchers(HttpMethod.POST, "/payments/*/refund-claims").hasRole("CUSTOMER")
 						.requestMatchers(HttpMethod.GET, "/payments", "/payments/*/timeline").hasRole("CUSTOMER")
 						.requestMatchers("/payments/**", "/refund-claims/**").hasRole("STAFF")
 						// Anything new stays closed until someone adds a rule for it

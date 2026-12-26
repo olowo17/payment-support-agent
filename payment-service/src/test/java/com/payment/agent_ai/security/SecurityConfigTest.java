@@ -60,8 +60,7 @@ class SecurityConfigTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"/payments", "/payments/{id}/refunds", "/refund-claims/{id}/review",
-			"/refund-claims/{id}/approve", "/refund-claims/{id}/reject"})
+	@ValueSource(strings = {"/payments", "/payments/{id}/refunds", "/refund-claims/{id}/approve", "/refund-claims/{id}/reject"})
 	void aCustomerCannotDoStaffWork(String path) throws Exception {
 		mockMvc.perform(post(path, dansPaymentId).with(DAN)).andExpect(status().isForbidden());
 	}

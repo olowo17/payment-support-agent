@@ -1,4 +1,4 @@
-package com.payment.agent_ai.dto;
+package com.payment.support_agent.dto;
 
 import java.util.UUID;
 

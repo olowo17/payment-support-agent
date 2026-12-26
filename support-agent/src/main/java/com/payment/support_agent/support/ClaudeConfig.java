@@ -1,4 +1,4 @@
-package com.payment.agent_ai.support;
+package com.payment.support_agent.support;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;

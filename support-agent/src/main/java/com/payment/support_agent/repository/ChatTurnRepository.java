@@ -1,6 +1,6 @@
-package com.payment.agent_ai.repository;
+package com.payment.support_agent.repository;
 
-import com.payment.agent_ai.model.ChatTurn;
+import com.payment.support_agent.model.ChatTurn;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;

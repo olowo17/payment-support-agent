@@ -1,8 +1,8 @@
-package com.payment.agent_ai.controller;
+package com.payment.support_agent.controller;
 
-import com.payment.agent_ai.dto.ChatRequest;
-import com.payment.agent_ai.dto.ChatResponse;
-import com.payment.agent_ai.support.SupportChat;
+import com.payment.support_agent.dto.ChatRequest;
+import com.payment.support_agent.dto.ChatResponse;
+import com.payment.support_agent.support.SupportChat;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import lombok.RequiredArgsConstructor;

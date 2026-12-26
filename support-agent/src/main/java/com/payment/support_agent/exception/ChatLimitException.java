@@ -1,4 +1,4 @@
-package com.payment.agent_ai.exception;
+package com.payment.support_agent.exception;
 
 public class ChatLimitException extends RuntimeException {
 

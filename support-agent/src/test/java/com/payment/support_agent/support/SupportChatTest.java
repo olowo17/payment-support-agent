@@ -1,4 +1,4 @@
-package com.payment.agent_ai.support;
+package com.payment.support_agent.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -8,11 +8,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.payment.agent_ai.TestContainersConfiguration;
-import com.payment.agent_ai.exception.ChatLimitException;
-import com.payment.agent_ai.exception.ConversationNotFoundException;
-import com.payment.agent_ai.model.ChatTurn;
-import com.payment.agent_ai.repository.ChatTurnRepository;
+import com.payment.support_agent.TestContainersConfiguration;
+import com.payment.support_agent.exception.ChatLimitException;
+import com.payment.support_agent.exception.ConversationNotFoundException;
+import com.payment.support_agent.model.ChatTurn;
+import com.payment.support_agent.repository.ChatTurnRepository;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +40,7 @@ class SupportChatTest {
 
 	@BeforeEach
 	void danAsksForARefund() {
-		when(supportAgent.answer(any(), any(), any())).thenReturn("Which order is it for?");
+		when(supportAgent.answer(any(), any())).thenReturn("Which order is it for?");
 		conversationId = supportChat.chat("dan", null, "I want a refund").conversationId();
 	}
 
@@ -49,7 +49,7 @@ class SupportChatTest {
 		supportChat.chat("dan", conversationId, "order-1004");
 
 		ArgumentCaptor<List<ChatTurn>> history = ArgumentCaptor.captor();
-		verify(supportAgent).answer(eq("dan"), history.capture(), eq("order-1004"));
+		verify(supportAgent).answer(history.capture(), eq("order-1004"));
 		assertThat(history.getValue()).singleElement().satisfies(turn -> {
 			assertThat(turn.getQuestion()).isEqualTo("I want a refund");
 			assertThat(turn.getAnswer()).isEqualTo("Which order is it for?");
@@ -72,7 +72,7 @@ class SupportChatTest {
 		supportChat.chat("dan", longConversation, "one more");
 
 		ArgumentCaptor<List<ChatTurn>> history = ArgumentCaptor.captor();
-		verify(supportAgent).answer(eq("dan"), history.capture(), eq("one more"));
+		verify(supportAgent).answer(history.capture(), eq("one more"));
 		assertThat(history.getValue()).hasSize(10);
 		assertThat(history.getValue().getFirst().getQuestion()).isEqualTo("question 2");
 	}
@@ -86,7 +86,7 @@ class SupportChatTest {
 
 		assertThatThrownBy(() -> supportChat.chat(customerId, null, "One too many"))
 				.isInstanceOf(ChatLimitException.class);
-		verify(supportAgent, never()).answer(any(), any(), eq("One too many"));
+		verify(supportAgent, never()).answer(any(), eq("One too many"));
 	}
 
 }

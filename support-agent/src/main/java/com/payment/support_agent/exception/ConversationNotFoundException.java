@@ -1,4 +1,4 @@
-package com.payment.agent_ai.exception;
+package com.payment.support_agent.exception;
 
 import java.util.UUID;
 

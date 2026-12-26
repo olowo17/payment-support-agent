@@ -1,9 +1,9 @@
-package com.payment.agent_ai.support;
+package com.payment.support_agent.support;
 
-import com.payment.agent_ai.dto.ChatResponse;
-import com.payment.agent_ai.exception.ConversationNotFoundException;
-import com.payment.agent_ai.model.ChatTurn;
-import com.payment.agent_ai.repository.ChatTurnRepository;
+import com.payment.support_agent.dto.ChatResponse;
+import com.payment.support_agent.exception.ConversationNotFoundException;
+import com.payment.support_agent.model.ChatTurn;
+import com.payment.support_agent.repository.ChatTurnRepository;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +36,7 @@ public class SupportChat {
 		// Counted before asking Claude, because a failed answer can still cost money
 		chatLimiter.countMessage(customerId);
 		List<ChatTurn> recent = history.subList(Math.max(0, history.size() - REMEMBERED_TURNS), history.size());
-		String reply = supportAgent.answer(customerId, recent, message);
+		String reply = supportAgent.answer(recent, message);
 		// Saved only once we have an answer, so a failed call leaves nothing half-finished
 		chatTurnRepository.save(new ChatTurn(conversationId, customerId, message, reply));
 		return new ChatResponse(conversationId, reply);

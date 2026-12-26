@@ -6,7 +6,6 @@ import com.payment.agent_ai.dto.RefundClaimRequest;
 import com.payment.agent_ai.dto.RefundClaimResponse;
 import com.payment.agent_ai.service.ClaimFactsService;
 import com.payment.agent_ai.service.RefundClaimService;
-import com.payment.agent_ai.support.ClaimReviewer;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,7 +20,6 @@ import java.util.UUID;
 public class RefundClaimController {
 
 	private final RefundClaimService refundClaimService;
-	private final ClaimReviewer claimReviewer;
 	private final ClaimFactsService claimFactsService;
 
 	@PostMapping("/payments/{paymentId}/refund-claims")
@@ -35,11 +33,6 @@ public class RefundClaimController {
 	@GetMapping("/refund-claims")
 	public List<RefundClaimResponse> findPending() {
 		return refundClaimService.findPending().stream().map(RefundClaimResponse::from).toList();
-	}
-
-	@PostMapping("/refund-claims/{claimId}/review")
-	public RefundClaimResponse review(@PathVariable UUID claimId) {
-		return RefundClaimResponse.from(claimReviewer.review(claimId));
 	}
 
 	@PostMapping("/refund-claims/{claimId}/approve")

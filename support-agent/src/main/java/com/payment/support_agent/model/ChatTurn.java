@@ -1,4 +1,4 @@
-package com.payment.agent_ai.model;
+package com.payment.support_agent.model;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;

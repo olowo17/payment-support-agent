@@ -1,4 +1,4 @@
-package com.payment.agent_ai.support;
+package com.payment.support_agent.support;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.beta.AnthropicBeta;
@@ -8,7 +8,7 @@ import com.anthropic.models.beta.messages.BetaOutputConfig;
 import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.BetaTextBlock;
 import com.anthropic.models.beta.messages.MessageCreateParams;
-import com.payment.agent_ai.model.ChatTurn;
+import com.payment.support_agent.model.ChatTurn;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -42,7 +42,7 @@ public class SupportAgent {
 	private final AnthropicClient claude;
 	private final SupportTools supportTools;
 
-	public String answer(String customerId, List<ChatTurn> history, String question) {
+	public String answer(List<ChatTurn> history, String question) {
 		MessageCreateParams.Builder conversation = MessageCreateParams.builder()
 				.model("claude-opus-5-6")
 				.maxTokens(16000L)
@@ -73,16 +73,16 @@ public class SupportAgent {
 
 			// Claude wants facts: keep its request in the conversation, then add our results
 			conversation.addMessage(reply);
-			conversation.addUserMessageOfContentBlockParams(runTools(customerId, reply));
+			conversation.addUserMessageOfContentBlockParams(runTools(reply));
 		}
 		return NO_ANSWER;
 	}
 
-	private List<BetaContentBlockParam> runTools(String customerId, BetaMessage reply) {
+	private List<BetaContentBlockParam> runTools(BetaMessage reply) {
 		return reply.content().stream()
 				.flatMap(block -> block.toolUse().stream())
 				.peek(toolUse -> log.info("Claude asked for {} {}", toolUse.name(), toolUse._input()))
-				.map(toolUse -> BetaContentBlockParam.ofToolResult(supportTools.run(customerId, toolUse)))
+				.map(toolUse -> BetaContentBlockParam.ofToolResult(supportTools.run(toolUse)))
 				.toList();
 	}
 

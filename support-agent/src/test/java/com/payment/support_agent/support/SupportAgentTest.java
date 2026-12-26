@@ -1,4 +1,4 @@
-package com.payment.agent_ai.support;
+package com.payment.support_agent.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,59 +12,41 @@ import com.anthropic.core.ObjectMappers;
 import com.anthropic.models.beta.messages.BetaMessage;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.services.blocking.beta.MessageService;
-import com.payment.agent_ai.TestContainersConfiguration;
-import com.payment.agent_ai.model.ChatTurn;
-import com.payment.agent_ai.model.PaymentStatus;
-import com.payment.agent_ai.service.PaymentService;
-import java.math.BigDecimal;
+import com.payment.support_agent.model.ChatTurn;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-@SpringBootTest
-@Import(TestContainersConfiguration.class)
 class SupportAgentTest {
 
-	@MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
-	private AnthropicClient claude;
-
-	@Autowired
-	private PaymentService paymentService;
-
-	@Autowired
-	private SupportAgent supportAgent;
-
+	private final AnthropicClient claude = mock(AnthropicClient.class, Answers.RETURNS_DEEP_STUBS);
 	private final MessageService messages = mock(MessageService.class);
+	private final PaymentClient paymentClient = mock(PaymentClient.class);
+	private final SupportAgent supportAgent = new SupportAgent(claude, new SupportTools(paymentClient));
 
 	@BeforeEach
-	void useStandInForClaude() {
+	void useStandIns() {
 		when(claude.beta().messages()).thenReturn(messages);
+		when(paymentClient.findPayments()).thenReturn("the payments");
 	}
 
 	@Test
 	void runsTheToolClaudeAsksForThenReturnsItsAnswer() throws Exception {
-		String customerId = "customer-" + UUID.randomUUID();
-		paymentService.createPayment(customerId, "order-1", new BigDecimal("50.00"), "GBP",
-				PaymentStatus.FAILED, "Card declined");
 		BetaMessage asksForPayments = reply("tool_use", """
 				{"type": "tool_use", "id": "tool-1", "name": "find_payments", "input": {"orderReference": null}}""");
 		BetaMessage answers = reply("end_turn", """
 				{"type": "text", "text": "Your payment failed."}""");
 		when(messages.create(any(MessageCreateParams.class))).thenReturn(asksForPayments, answers);
 
-		String answer = supportAgent.answer(customerId, List.of(), "What happened to my payment?");
+		String answer = supportAgent.answer(List.of(), "What happened to my payment?");
 
 		assertThat(answer).isEqualTo("Your payment failed.");
 		ArgumentCaptor<MessageCreateParams> requests = ArgumentCaptor.forClass(MessageCreateParams.class);
 		verify(messages, times(2)).create(requests.capture());
-		assertThat(requests.getAllValues().getLast().messages().getLast().toString()).contains("order-1", "FAILED");
+		assertThat(requests.getAllValues().getLast().messages().getLast().toString()).contains("the payments");
 	}
 
 	@Test
@@ -73,7 +55,7 @@ class SupportAgentTest {
 				{"type": "tool_use", "id": "tool-1", "name": "find_payments", "input": {"orderReference": null}}""");
 		when(messages.create(any(MessageCreateParams.class))).thenReturn(asksForPayments);
 
-		assertThat(supportAgent.answer("customer-1", List.of(), "Hello")).startsWith("Sorry, I couldn't answer that");
+		assertThat(supportAgent.answer(List.of(), "Hello")).startsWith("Sorry, I couldn't answer that");
 		verify(messages, times(6)).create(any(MessageCreateParams.class));
 	}
 
@@ -84,7 +66,7 @@ class SupportAgentTest {
 		when(messages.create(any(MessageCreateParams.class))).thenReturn(answers);
 		ChatTurn earlier = new ChatTurn(UUID.randomUUID(), "customer-1", "I want a refund", "Which order is it for?");
 
-		supportAgent.answer("customer-1", List.of(earlier), "order-1004");
+		supportAgent.answer(List.of(earlier), "order-1004");
 
 		ArgumentCaptor<MessageCreateParams> request = ArgumentCaptor.forClass(MessageCreateParams.class);
 		verify(messages).create(request.capture());

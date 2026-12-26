@@ -1,17 +1,12 @@
-package com.payment.agent_ai.support;
+package com.payment.support_agent.support;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.beta.AnthropicBeta;
 import com.anthropic.models.beta.messages.*;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
-import com.payment.agent_ai.dto.ClaimFacts;
-import com.payment.agent_ai.model.Recommendation;
-import com.payment.agent_ai.model.RefundClaim;
-import com.payment.agent_ai.service.ClaimFactsService;
-import com.payment.agent_ai.service.RefundClaimService;
+import com.payment.support_agent.model.Recommendation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
 
@@ -49,25 +44,23 @@ public class ClaimReviewer {
 			"The reviewer couldn't give an answer. Please check this claim yourself.");
 
 	private final AnthropicClient claude;
-	private final RefundClaimService refundClaimService;
-	private final ClaimFactsService claimFactsService;
-	private final JsonMapper jsonMapper;
+	private final PaymentClient paymentClient;
 
 	/** Saves a recommendation on the claim. It never decides the claim. */
-	public RefundClaim review(UUID claimId) {
-		Review review = askClaude(claimFactsService.factsFor(claimId));
-		return refundClaimService.recommend(claimId, review.recommendation(), review.reason());
+	public String review(UUID claimId) {
+		Review review = askClaude(paymentClient.getClaimFacts(claimId));
+		return paymentClient.recommend(claimId, review.recommendation(), review.reason());
 	}
 
 
-	private Review askClaude(ClaimFacts facts) {
+	private Review askClaude(String facts) {
 		StructuredMessageCreateParams<Review> request = MessageCreateParams.builder()
 				.model("claude-opus-5-6")
 				.maxTokens(16000L)
 				.addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
 				.fallbacksDefault()
 				.system(INSTRUCTIONS)
-				.addUserMessage(jsonMapper.writeValueAsString(facts))
+				.addUserMessage(facts)
 				.outputConfig(Review.class, BetaOutputConfig.Effort.MEDIUM)
 				.build();
 
