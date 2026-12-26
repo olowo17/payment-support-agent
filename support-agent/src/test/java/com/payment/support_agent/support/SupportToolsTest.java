@@ -2,101 +2,76 @@ package com.payment.support_agent.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.anthropic.core.JsonValue;
 import com.anthropic.models.beta.messages.BetaToolResultBlockParam;
 import com.anthropic.models.beta.messages.BetaToolUseBlock;
+import com.payment.support_agent.exception.PaymentServiceException;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.JsonSchema;
+import io.modelcontextprotocol.spec.McpSchema.ListToolsResult;
+import io.modelcontextprotocol.spec.McpSchema.Tool;
+import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
+import tools.jackson.databind.json.JsonMapper;
 
-/** Uses a stand-in for payment-service, so nothing else needs to be running. */
 class SupportToolsTest {
 
-	private static final String URL = "http://payment-service";
-	private static final UUID PAYMENT_ID = UUID.randomUUID();
-
-	private MockRestServiceServer paymentService;
-	private SupportTools supportTools;
+	private final McpSyncClient client = mock(McpSyncClient.class);
+	private final SupportTools supportTools = new SupportTools(client, JsonMapper.shared());
 
 	@BeforeEach
-	void logInAsDan() {
-		RestClient.Builder builder = RestClient.builder();
-		paymentService = MockRestServiceServer.bindTo(builder).build();
-		MockHttpServletRequest currentRequest = new MockHttpServletRequest();
-		currentRequest.addHeader("Authorization", "Basic dans-login");
-		supportTools = new SupportTools(new PaymentClient(builder, URL, currentRequest));
+	void paymentServiceOffersOneTool() {
+		Tool findPayments = Tool.builder().name("find_payments").description("Lists the payments")
+				.inputSchema(new JsonSchema("object", Map.of(), List.of(), null, null, null)).build();
+		when(client.listTools()).thenReturn(new ListToolsResult(List.of(findPayments), null));
 	}
 
 	@Test
-	void passesTheLoginOnAndReturnsThePayments() {
-		paymentService.expect(requestTo(URL + "/payments?orderReference=order-1"))
-				.andExpect(header("Authorization", "Basic dans-login"))
-				.andRespond(withSuccess("[{\"status\": \"FAILED\"}]", MediaType.APPLICATION_JSON));
+	void runsTheToolInPaymentService() {
+		when(client.callTool(any())).thenReturn(answer("the payments", false));
 
-		assertThat(textOf(run("find_payments", Map.of("orderReference", "order-1")))).contains("FAILED");
+		assertThat(run("find_payments").toString()).contains("the payments");
+		verify(client).callTool(new CallToolRequest("find_payments", Map.of("orderReference", "order-1")));
 	}
 
 	@Test
-	void requestRefundSendsAClaim() {
-		paymentService.expect(requestTo(URL + "/payments/" + PAYMENT_ID + "/refund-claims"))
-				.andExpect(method(HttpMethod.POST))
-				.andExpect(content().json("{\"amount\": 35.00, \"reason\": \"Charged twice\"}"))
-				.andRespond(withSuccess("{\"status\": \"PENDING\"}", MediaType.APPLICATION_JSON));
+	void tellsClaudeWhyAToolSaidNo() {
+		when(client.callTool(any())).thenReturn(answer("Payment not found", true));
 
-		assertThat(textOf(run("request_refund",
-				Map.of("paymentId", PAYMENT_ID, "amount", 35.00, "reason", "Charged twice")))).contains("PENDING");
-	}
-
-	@Test
-	void tellsClaudeWhyPaymentServiceSaidNo() {
-		paymentService.expect(requestTo(URL + "/payments/" + PAYMENT_ID + "/timeline"))
-				.andRespond(withStatus(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_PROBLEM_JSON)
-						.body("{\"status\": 404, \"detail\": \"Payment not found\"}"));
-
-		BetaToolResultBlockParam result = run("get_timeline", Map.of("paymentId", PAYMENT_ID));
+		BetaToolResultBlockParam result = run("find_payments");
 
 		assertThat(result.isError()).contains(true);
-		assertThat(textOf(result)).isEqualTo("Payment not found");
+		assertThat(result.content().orElseThrow().asString()).isEqualTo("Payment not found");
 	}
 
 	@Test
-	void anOrderReferenceAsPaymentIdIsAnErrorClaudeCanRead() {
-		BetaToolResultBlockParam result = run("get_timeline", Map.of("paymentId", "order-1004"));
-
-		assertThat(result.isError()).contains(true);
-		assertThat(textOf(result)).contains("find_payments");
+	void anUnknownToolIsAnErrorClaudeCanRead() {
+		assertThat(run("delete_everything").isError()).contains(true);
 	}
 
 	@Test
-	void doesNotTellClaudeWhenPaymentServiceIsBroken() {
-		paymentService.expect(requestTo(URL + "/payments/" + PAYMENT_ID + "/timeline")).andRespond(withServerError());
+	void stopsWhenPaymentServiceIsBroken() {
+		when(client.callTool(any())).thenThrow(new IllegalStateException("Connection lost"));
 
-		assertThatThrownBy(() -> run("get_timeline", Map.of("paymentId", PAYMENT_ID)))
-				.isInstanceOf(RestClientException.class);
+		assertThatThrownBy(() -> run("find_payments")).isInstanceOf(PaymentServiceException.class);
 	}
 
-	private BetaToolResultBlockParam run(String tool, Map<String, ?> input) {
-		return supportTools.run(BetaToolUseBlock.builder().id("tool-use-1").name(tool).input(JsonValue.from(input)).build());
+	private BetaToolResultBlockParam run(String tool) {
+		return supportTools.run(supportTools.list(), BetaToolUseBlock.builder().id("tool-use-1").name(tool)
+				.input(JsonValue.from(Map.of("orderReference", "order-1"))).build());
 	}
 
-	private String textOf(BetaToolResultBlockParam result) {
-		return result.content().orElseThrow().asString();
+	private CallToolResult answer(String text, boolean isError) {
+		return CallToolResult.builder().addTextContent(text).isError(isError).build();
 	}
 
 }

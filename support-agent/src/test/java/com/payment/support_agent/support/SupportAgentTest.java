@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.core.ObjectMappers;
 import com.anthropic.models.beta.messages.BetaMessage;
+import com.anthropic.models.beta.messages.BetaToolResultBlockParam;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.services.blocking.beta.MessageService;
 import com.payment.support_agent.model.ChatTurn;
@@ -24,13 +25,14 @@ class SupportAgentTest {
 
 	private final AnthropicClient claude = mock(AnthropicClient.class, Answers.RETURNS_DEEP_STUBS);
 	private final MessageService messages = mock(MessageService.class);
-	private final PaymentClient paymentClient = mock(PaymentClient.class);
-	private final SupportAgent supportAgent = new SupportAgent(claude, new SupportTools(paymentClient));
+	private final SupportTools supportTools = mock(SupportTools.class);
+	private final SupportAgent supportAgent = new SupportAgent(claude, supportTools);
 
 	@BeforeEach
 	void useStandIns() {
 		when(claude.beta().messages()).thenReturn(messages);
-		when(paymentClient.findPayments()).thenReturn("the payments");
+		when(supportTools.run(any(), any())).thenReturn(
+				BetaToolResultBlockParam.builder().toolUseId("tool-1").content("the payments").build());
 	}
 
 	@Test

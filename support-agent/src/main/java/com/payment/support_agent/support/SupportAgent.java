@@ -1,6 +1,7 @@
 package com.payment.support_agent.support;
 
 import com.anthropic.client.AnthropicClient;
+import com.anthropic.helpers.McpBetaTool;
 import com.anthropic.models.beta.AnthropicBeta;
 import com.anthropic.models.beta.messages.BetaContentBlockParam;
 import com.anthropic.models.beta.messages.BetaMessage;
@@ -43,6 +44,7 @@ public class SupportAgent {
 	private final SupportTools supportTools;
 
 	public String answer(List<ChatTurn> history, String question) {
+		List<McpBetaTool> tools = supportTools.list();
 		MessageCreateParams.Builder conversation = MessageCreateParams.builder()
 				.model("claude-opus-5-6")
 				.maxTokens(16000L)
@@ -50,9 +52,7 @@ public class SupportAgent {
 				.addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
 				.fallbacksDefault()
 				.system(INSTRUCTIONS)
-				.addTool(SupportTools.FindPayments.class)
-				.addTool(SupportTools.GetTimeline.class)
-				.addTool(SupportTools.RequestRefund.class);
+				.addTools(tools);
 
 		history.forEach(turn -> conversation.addUserMessage(turn.getQuestion()).addAssistantMessage(turn.getAnswer()));
 		conversation.addUserMessage(question);
@@ -73,16 +73,16 @@ public class SupportAgent {
 
 			// Claude wants facts: keep its request in the conversation, then add our results
 			conversation.addMessage(reply);
-			conversation.addUserMessageOfContentBlockParams(runTools(reply));
+			conversation.addUserMessageOfContentBlockParams(runTools(tools, reply));
 		}
 		return NO_ANSWER;
 	}
 
-	private List<BetaContentBlockParam> runTools(BetaMessage reply) {
+	private List<BetaContentBlockParam> runTools(List<McpBetaTool> tools, BetaMessage reply) {
 		return reply.content().stream()
 				.flatMap(block -> block.toolUse().stream())
 				.peek(toolUse -> log.info("Claude asked for {} {}", toolUse.name(), toolUse._input()))
-				.map(toolUse -> BetaContentBlockParam.ofToolResult(supportTools.run(toolUse)))
+				.map(toolUse -> BetaContentBlockParam.ofToolResult(supportTools.run(tools, toolUse)))
 				.toList();
 	}
 

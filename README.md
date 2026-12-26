@@ -75,6 +75,7 @@ Log in with Basic Auth. Both apps have the same users, and every password is `lo
 | `POST /refund-claims/{claimId}/reject` | Staff | Reject a claim |
 | `POST /payments` | Staff | Create a payment |
 | `POST /payments/{paymentId}/refunds` | Staff | Refund directly, without a claim. Needs an `Idempotency-Key` header |
+| `/mcp` | Customer | The same payment tools for AI apps, over MCP |
 
 `support-agent`, on http://localhost:8081:
 
@@ -140,7 +141,8 @@ Then log in as `sam` and review Dan's claim. The advice should be `APPROVE`. If 
 - **Paying once:** each refund has a unique key, and the payment is locked while it's being refunded. An approved claim uses its own ID in the key.
 - **Ledger:** every movement of money is saved as two entries that add up to zero.
 - **Events:** each payment has a timeline of what happened to it. Claude uses it to explain things.
-- **Support agent:** Claude has three tools: `find_payments`, `get_timeline` and `request_refund`. The agent passes the customer's login on to `payment-service`, so Claude can't choose whose payments it sees.
+- **Support agent:** Claude has three tools: `find_payments`, `get_timeline` and `request_refund`. They live in `payment-service`, and the agent uses them over MCP. It passes the customer's login on, so Claude can't choose whose payments it sees.
+- **Other AI apps:** Claude Code can use the same tools: `claude mcp add --transport http payments http://localhost:8080/mcp --header "Authorization: Basic $(printf 'dan:local-only' | base64)"`
 - **Limits:** a customer can send 20 messages an hour, and Claude sees only the last 10 turns of a conversation. Both keep the cost down.
 - **Reviewer:** our code gathers the facts, and Claude answers `APPROVE`, `REJECT` or `UNSURE`. It's only advice.
 

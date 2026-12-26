@@ -2,19 +2,15 @@ package com.payment.support_agent.support;
 
 import com.payment.support_agent.model.Recommendation;
 import jakarta.servlet.http.HttpServletRequest;
-import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** Calls payment-service as whoever is logged in here. Replies stay as JSON, because Claude reads them as they are. */
+/** Calls payment-service over REST for the reviewer, as whoever is logged in here. Replies stay as JSON, because Claude reads them as they are. */
 @Component
 public class PaymentClient {
-
-	private record RefundClaimRequest(BigDecimal amount, String reason) {
-	}
 
 	private record RecommendationRequest(Recommendation recommendation, String reason) {
 	}
@@ -31,24 +27,6 @@ public class PaymentClient {
 					return execution.execute(request, body);
 				})
 				.build();
-	}
-
-	public String findPayments() {
-		return restClient.get().uri("/payments").retrieve().body(String.class);
-	}
-
-	public String findPayments(String orderReference) {
-		return restClient.get().uri("/payments?orderReference={order}", orderReference).retrieve().body(String.class);
-	}
-
-	public String getTimeline(UUID paymentId) {
-		return restClient.get().uri("/payments/{id}/timeline", paymentId).retrieve().body(String.class);
-	}
-
-	public String requestRefund(UUID paymentId, BigDecimal amount, String reason) {
-		return restClient.post().uri("/payments/{id}/refund-claims", paymentId)
-				.body(new RefundClaimRequest(amount, reason))
-				.retrieve().body(String.class);
 	}
 
 	public String getClaimFacts(UUID claimId) {

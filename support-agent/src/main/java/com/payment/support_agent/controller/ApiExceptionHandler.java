@@ -3,6 +3,7 @@ package com.payment.support_agent.controller;
 import com.anthropic.errors.AnthropicException;
 import com.payment.support_agent.exception.ChatLimitException;
 import com.payment.support_agent.exception.ConversationNotFoundException;
+import com.payment.support_agent.exception.PaymentServiceException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -38,8 +39,8 @@ public class ApiExceptionHandler {
 	}
 
 	/** payment-service is down or broken. */
-	@ExceptionHandler
-	ProblemDetail handle(RestClientException e) {
+	@ExceptionHandler({RestClientException.class, PaymentServiceException.class})
+	ProblemDetail handle(RuntimeException e) {
 		log.error("payment-service call failed", e);
 		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "The payment service is unavailable right now");
 	}
