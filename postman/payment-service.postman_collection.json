@@ -19,6 +19,10 @@
     {
       "key": "refundId",
       "value": ""
+    },
+    {
+      "key": "password",
+      "value": "local-only"
     }
   ],
   "item": [
@@ -48,7 +52,7 @@
         "url": "{{baseUrl}}/payments",
         "body": {
           "mode": "raw",
-          "raw": "{\"customerId\":\"customer-1\",\"amount\":50.00,\"currency\":\"GBP\"}"
+          "raw": "{\"customerId\":\"customer-1\",\"orderReference\":\"order-1\",\"amount\":50.00,\"currency\":\"GBP\"}"
         }
       }
     },
@@ -306,6 +310,103 @@
           "raw": "{\"amount\":10.005}"
         }
       }
+    },
+    {
+      "name": "10. No login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":20.00}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "11. A customer can't refund directly",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/refunds",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":20.00}"
+        },
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "dan",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
     }
-  ]
+  ],
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "sam",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{password}}",
+        "type": "string"
+      }
+    ]
+  }
 }

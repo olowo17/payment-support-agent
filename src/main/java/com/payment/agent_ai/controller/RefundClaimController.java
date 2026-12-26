@@ -5,8 +5,7 @@ import com.payment.agent_ai.dto.RefundClaimResponse;
 import com.payment.agent_ai.service.RefundClaimService;
 import com.payment.agent_ai.support.ClaimReviewer;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -15,11 +14,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// X-Customer-Id and X-Staff-Id stand in for a real login, so this is for local use only.
 @RestController
 @RequiredArgsConstructor
 public class RefundClaimController {
@@ -29,11 +26,10 @@ public class RefundClaimController {
 
 	@PostMapping("/payments/{paymentId}/refund-claims")
 	@ResponseStatus(HttpStatus.CREATED)
-	public RefundClaimResponse claim(@PathVariable UUID paymentId,
-			@RequestHeader("X-Customer-Id") @NotBlank String customerId,
+	public RefundClaimResponse claim(@PathVariable UUID paymentId, Principal customer,
 			@Valid @RequestBody RefundClaimRequest request) {
 		return RefundClaimResponse.from(
-				refundClaimService.claim(customerId, paymentId, request.amount(), request.reason()));
+				refundClaimService.claim(customer.getName(), paymentId, request.amount(), request.reason()));
 	}
 
 	@GetMapping("/refund-claims")
@@ -47,15 +43,13 @@ public class RefundClaimController {
 	}
 
 	@PostMapping("/refund-claims/{claimId}/approve")
-	public RefundClaimResponse approve(@PathVariable UUID claimId,
-			@RequestHeader("X-Staff-Id") @NotBlank @Size(max = 64) String staffId) {
-		return RefundClaimResponse.from(refundClaimService.approve(claimId, staffId));
+	public RefundClaimResponse approve(@PathVariable UUID claimId, Principal staff) {
+		return RefundClaimResponse.from(refundClaimService.approve(claimId, staff.getName()));
 	}
 
 	@PostMapping("/refund-claims/{claimId}/reject")
-	public RefundClaimResponse reject(@PathVariable UUID claimId,
-			@RequestHeader("X-Staff-Id") @NotBlank @Size(max = 64) String staffId) {
-		return RefundClaimResponse.from(refundClaimService.reject(claimId, staffId));
+	public RefundClaimResponse reject(@PathVariable UUID claimId, Principal staff) {
+		return RefundClaimResponse.from(refundClaimService.reject(claimId, staff.getName()));
 	}
 
 }

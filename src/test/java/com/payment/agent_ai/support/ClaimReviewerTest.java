@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -123,7 +124,7 @@ class ClaimReviewerTest {
 			return approve;
 		});
 
-		mockMvc.perform(post("/refund-claims/{claimId}/review", claimId)).andExpect(status().isConflict());
+		mockMvc.perform(post("/refund-claims/{claimId}/review", claimId).with(user("sam").roles("STAFF"))).andExpect(status().isConflict());
 
 		assertThat(refundClaimRepository.findById(claimId).orElseThrow().getStatus())
 				.isEqualTo(RefundClaimStatus.REJECTED);
