@@ -3,11 +3,72 @@ data "aws_vpc" "default" {
   default = true
 }
 
+# Two separate locations, so the load balancer works if one has a problem
+data "aws_subnets" "default" {
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.default.id]
+  }
+
+  filter {
+    name   = "default-for-az"
+    values = ["true"]
+  }
+
+  filter {
+    name   = "availability-zone"
+    values = ["us-east-1a", "us-east-1b"]
+  }
+}
+
+resource "aws_security_group" "load_balancer" {
+  name        = "payment-support-load-balancer"
+  description = "The load balancer"
+  vpc_id      = data.aws_vpc.default.id
+}
+
+# The only way in from the internet
+resource "aws_vpc_security_group_ingress_rule" "me_to_load_balancer" {
+  security_group_id = aws_security_group.load_balancer.id
+  description       = "My own internet address only"
+  ip_protocol       = "tcp"
+  from_port         = 8080
+  to_port           = 8081
+  cidr_ipv4         = "${var.my_ip}/32"
+}
+
+resource "aws_vpc_security_group_egress_rule" "load_balancer_to_apps" {
+  security_group_id            = aws_security_group.load_balancer.id
+  description                  = "To the apps"
+  ip_protocol                  = "tcp"
+  from_port                    = 8080
+  to_port                      = 8081
+  referenced_security_group_id = aws_security_group.apps.id
+}
+
 # Worn by both apps, so the databases can recognise them
 resource "aws_security_group" "apps" {
   name        = "payment-support-apps"
   description = "The two apps"
   vpc_id      = data.aws_vpc.default.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "load_balancer_to_apps" {
+  security_group_id            = aws_security_group.apps.id
+  description                  = "From the load balancer"
+  ip_protocol                  = "tcp"
+  from_port                    = 8080
+  to_port                      = 8081
+  referenced_security_group_id = aws_security_group.load_balancer.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "support_agent_to_payment_service" {
+  security_group_id            = aws_security_group.apps.id
+  description                  = "From support-agent to payment-service"
+  ip_protocol                  = "tcp"
+  from_port                    = 8080
+  to_port                      = 8080
+  referenced_security_group_id = aws_security_group.apps.id
 }
 
 resource "aws_vpc_security_group_egress_rule" "apps_out" {

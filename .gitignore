@@ -47,3 +47,6 @@ WORK-SUMMARY.md
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Your internet address and the version to run
+*.tfvars
