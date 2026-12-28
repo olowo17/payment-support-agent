@@ -1,0 +1,72 @@
+name: Deploy
+
+# Only runs when you press the button in GitHub
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time
+concurrency: deploy
+
+jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
+  deploy:
+    needs: test
+    # The same kind of processor as the apps run on in AWS
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Lets GitHub prove to AWS who it is
+      id-token: write
+    env:
+      TF_VAR_my_ip: ${{ secrets.MY_IP }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Build the apps
+        run: ./gradlew bootJar
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::809228743658:role/github-deploy
+          aws-region: us-east-1
+
+      - name: Sign in to the image stores
+        id: stores
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and upload the images
+        env:
+          STORE: ${{ steps.stores.outputs.registry }}
+        run: |
+          TAG=${GITHUB_SHA::7}
+          echo "TF_VAR_image_tag=$TAG" >> "$GITHUB_ENV"
+          for APP in payment-service support-agent; do
+            # A version is only uploaded once
+            if aws ecr describe-images --repository-name "$APP" --image-ids imageTag="$TAG" > /dev/null 2>&1; then
+              echo "$APP $TAG is already uploaded"
+            else
+              docker build --provenance=false --build-arg APP="$APP" -t "$STORE/$APP:$TAG" .
+              docker push "$STORE/$APP:$TAG"
+            fi
+          done
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+
+      - name: Deploy
+        run: |
+          terraform -chdir=infra init -input=false
+          terraform -chdir=infra apply -input=false -auto-approve

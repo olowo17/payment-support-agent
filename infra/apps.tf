@@ -1,4 +1,6 @@
 locals {
+  image_tag = var.image_tag != null ? var.image_tag : data.aws_ecr_image.newest.image_tags[0]
+
   apps = {
     payment-service = {
       port = 8080
@@ -14,7 +16,8 @@ locals {
         PAYMENT_SERVICE_URL = "http://payment-service:8080"
       }
       secrets = {
-        ANTHROPIC_API_KEY = aws_ssm_parameter.claude_key.arn
+        # Created in the setup folder
+        ANTHROPIC_API_KEY = "arn:aws:ssm:us-east-1:809228743658:parameter/payment-support-agent/support-agent/claude-key"
       }
     }
   }
@@ -61,7 +64,7 @@ resource "aws_ecs_task_definition" "app" {
 
   container_definitions = jsonencode([{
     name  = each.key
-    image = "${aws_ecr_repository.app[each.key].repository_url}:${var.image_tag}"
+    image = "${data.aws_ecr_repository.app[each.key].repository_url}:${local.image_tag}"
 
     portMappings = [{
       name          = each.key

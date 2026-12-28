@@ -1,29 +1,29 @@
-# A store for each app's Docker images
-resource "aws_ecr_repository" "app" {
-  for_each = toset(["payment-service", "support-agent"])
-  name     = each.key
+# The image stores, which are created in the setup folder
+data "aws_ecr_repository" "app" {
+  for_each = local.apps
 
-  # A version can't be replaced once it's uploaded
-  image_tag_mutability = "IMMUTABLE"
-
-  # Lets terraform destroy delete a store that still has images in it
-  force_delete = true
+  name = each.key
 }
 
-resource "aws_ecr_lifecycle_policy" "app" {
-  for_each = aws_ecr_repository.app
+# The newest version we've uploaded
+data "aws_ecr_image" "newest" {
+  repository_name = "payment-service"
+  most_recent     = true
+}
 
-  repository = each.value.name
+# They moved to the setup folder, so stop managing them here but don't delete them
+removed {
+  from = aws_ecr_repository.app
 
-  policy = jsonencode({
-    rules = [{
-      rulePriority = 1
-      selection = {
-        tagStatus   = "any"
-        countType   = "imageCountMoreThan"
-        countNumber = 5
-      }
-      action = { type = "expire" }
-    }]
-  })
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_ecr_lifecycle_policy.app
+
+  lifecycle {
+    destroy = false
+  }
 }

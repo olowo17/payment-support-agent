@@ -1,10 +1,10 @@
-# Your Claude key. Terraform only makes the space for it: you add the real one yourself,
-# so it never ends up in these files or in the state file
-resource "aws_ssm_parameter" "claude_key" {
-  name             = "/payment-support-agent/support-agent/claude-key"
-  type             = "SecureString"
-  value_wo         = "not-set"
-  value_wo_version = 1
+# The Claude key moved to the setup folder, so stop managing it here but don't delete it
+removed {
+  from = aws_ssm_parameter.claude_key
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # What ECS may do to start each app: download its image, write its logs and read its own secrets
