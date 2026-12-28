@@ -20,6 +20,13 @@ spring:
 payment-service:
   url: http://localhost:8080
 
+# Metrics, logs and traces are only sent with the telemetry profile
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
 # For the made-up users in TestUsers. Never deploy with these.
 test-users:
   password: local-only

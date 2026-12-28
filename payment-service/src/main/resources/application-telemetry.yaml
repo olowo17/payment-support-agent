@@ -1,0 +1,19 @@
+management:
+  opentelemetry:
+    resource-attributes:
+      service.name: payment-service
+    otlp:
+      endpoint: http://localhost:4318
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        step: 10s
+  tracing:
+    sampling:
+      # Record every request, not just 1 in 10
+      probability: 1.0
+  observations:
+    enable:
+      # Leaves out the steps of each login, which clutter the traces
+      spring.security: false

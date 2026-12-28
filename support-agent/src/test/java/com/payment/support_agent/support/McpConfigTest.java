@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -41,7 +43,8 @@ class McpConfigTest {
 		MockHttpServletRequest currentRequest = new MockHttpServletRequest();
 		String url = "http://localhost:" + paymentService.getAddress().getPort();
 
-		try (McpSyncClient client = new McpConfig().paymentMcpClient(url, currentRequest)) {
+		try (McpSyncClient client = new McpConfig().paymentMcpClient(url, currentRequest,
+				Tracer.NOOP, Propagator.NOOP)) {
 			currentRequest.addHeader("Authorization", "Basic dans-login");
 			assertThatThrownBy(client::listTools);
 			assertThat(logins).isNotEmpty().containsOnly("Basic dans-login");

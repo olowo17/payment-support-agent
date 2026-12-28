@@ -16,6 +16,7 @@ import com.payment.agent_ai.repository.PaymentEventRepository;
 import com.payment.agent_ai.repository.PaymentRepository;
 import com.payment.agent_ai.repository.RefundClaimRepository;
 import com.payment.agent_ai.repository.RefundRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -36,6 +37,7 @@ public class RefundClaimService {
 	private final RefundRepository refundRepository;
 	private final PaymentEventRepository paymentEventRepository;
 	private final RefundService refundService;
+	private final MeterRegistry meterRegistry;
 
 	/** Saves a claim for a person to look at. No money moves. */
 	@Transactional
@@ -62,6 +64,7 @@ public class RefundClaimService {
 
 		RefundClaim claim = refundClaimRepository.save(new RefundClaim(paymentId, amount, reason));
 		recordEvent(claim, PaymentEventType.REFUND_CLAIMED, "Refund of " + claim.getAmount() + " requested, waiting for a decision");
+		count("requested", claim);
 		return claim;
 	}
 
@@ -97,6 +100,7 @@ public class RefundClaimService {
 		requirePending(claim);
 		refundService.refund(claim.getPaymentId(), "refund-claim-" + claim.getId(), claim.getAmount());
 		claim.decide(RefundClaimStatus.APPROVED, staffId);
+		count("approved", claim);
 		return claim;
 	}
 
@@ -108,6 +112,7 @@ public class RefundClaimService {
 		}
 		requirePending(claim);
 		claim.decide(RefundClaimStatus.REJECTED, staffId);
+		count("rejected", claim);
 		recordEvent(claim, PaymentEventType.REFUND_REJECTED, "Refund of " + claim.getAmount() + " was reviewed and not approved");
 		return claim;
 	}
@@ -121,6 +126,12 @@ public class RefundClaimService {
 		if (claim.getStatus() != RefundClaimStatus.PENDING) {
 			throw new RefundClaimConflictException("This refund claim was already " + claim.getStatus());
 		}
+	}
+
+	/** Lets us compare what staff decided with what the reviewer advised. */
+	private void count(String status, RefundClaim claim) {
+		String advice = claim.getRecommendation() == null ? "none" : claim.getRecommendation().name().toLowerCase();
+		meterRegistry.counter("refund.claims", "status", status, "advice", advice).increment();
 	}
 
 	private void recordEvent(RefundClaim claim, PaymentEventType type, String detail) {

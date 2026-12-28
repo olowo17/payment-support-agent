@@ -10,6 +10,7 @@ import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.BetaTextBlock;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.payment.support_agent.model.ChatTurn;
+import com.payment.support_agent.telemetry.ClaudeMetrics;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class SupportAgent {
 
 	private final AnthropicClient claude;
 	private final SupportTools supportTools;
+	private final ClaudeMetrics claudeMetrics;
 
 	public String answer(List<ChatTurn> history, String question) {
 		List<McpBetaTool> tools = supportTools.list();
@@ -58,7 +60,8 @@ public class SupportAgent {
 		conversation.addUserMessage(question);
 
 		for (int round = 1; round <= MAX_ROUNDS; round++) {
-			BetaMessage reply = claude.beta().messages().create(conversation.build());
+			BetaMessage reply = claudeMetrics.measureCall("chat",
+					() -> claude.beta().messages().create(conversation.build()), BetaMessage::usage);
 			BetaStopReason stopReason = reply.stopReason().orElse(null);
 			log.info("Round {}: {}, {} tokens in, {} tokens out", round, stopReason,
 					reply.usage().inputTokens(), reply.usage().outputTokens());
@@ -81,8 +84,9 @@ public class SupportAgent {
 	private List<BetaContentBlockParam> runTools(List<McpBetaTool> tools, BetaMessage reply) {
 		return reply.content().stream()
 				.flatMap(block -> block.toolUse().stream())
-				.peek(toolUse -> log.info("Claude asked for {} {}", toolUse.name(), toolUse._input()))
-				.map(toolUse -> BetaContentBlockParam.ofToolResult(supportTools.run(tools, toolUse)))
+				.peek(toolUse -> log.info("Claude asked for {}", toolUse.name()))
+				.map(toolUse -> BetaContentBlockParam.ofToolResult(
+						claudeMetrics.measureTool(toolUse.name(), () -> supportTools.run(tools, toolUse))))
 				.toList();
 	}
 

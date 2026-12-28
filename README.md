@@ -131,6 +131,25 @@ curl -u dan:local-only http://localhost:8081/support/chat \
 
 The reply includes a `conversationId`. Send it with your next message to carry on the same conversation.
 
+## See what it's doing
+
+Grafana shows both apps' metrics, logs and traces, including what Claude costs, which tools it uses, and where the time goes in each chat. Start it first:
+
+```bash
+docker compose -f compose.telemetry.yaml up -d
+```
+
+Then start each app, in its own terminal, with the `telemetry` profile:
+
+```bash
+SPRING_PROFILES_ACTIVE=telemetry ./gradlew :payment-service:bootRun
+SPRING_PROFILES_ACTIVE=telemetry ./gradlew :support-agent:bootRun
+```
+
+Open http://localhost:3000. If it asks you to log in, use `admin` and `admin`. The totals count from when the apps last started, and the cost is an estimate from the tokens used.
+
+It never records what customers or Claude say. Stop it with `docker compose -f compose.telemetry.yaml down`, which also deletes what it collected.
+
 ## Check Claude's answers
 
 The tests use a stand-in for Claude, so they don't show how good its answers are. The evals do: they ask the real agent the 21 questions in `evals/src/main/resources/cases.json` and mark the answers. They need Docker, and an account with credit.

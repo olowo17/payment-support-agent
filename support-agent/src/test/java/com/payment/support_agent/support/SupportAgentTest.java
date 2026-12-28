@@ -13,6 +13,9 @@ import com.anthropic.models.beta.messages.BetaMessage;
 import com.anthropic.models.beta.messages.BetaToolResultBlockParam;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.services.blocking.beta.MessageService;
+import com.payment.support_agent.telemetry.ClaudeMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import com.payment.support_agent.model.ChatTurn;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +29,8 @@ class SupportAgentTest {
 	private final AnthropicClient claude = mock(AnthropicClient.class, Answers.RETURNS_DEEP_STUBS);
 	private final MessageService messages = mock(MessageService.class);
 	private final SupportTools supportTools = mock(SupportTools.class);
-	private final SupportAgent supportAgent = new SupportAgent(claude, supportTools);
+	private final SupportAgent supportAgent = new SupportAgent(claude, supportTools,
+			new ClaudeMetrics(ObservationRegistry.NOOP, new SimpleMeterRegistry()));
 
 	@BeforeEach
 	void useStandIns() {

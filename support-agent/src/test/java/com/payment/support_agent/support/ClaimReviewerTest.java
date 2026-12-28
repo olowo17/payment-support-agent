@@ -13,6 +13,9 @@ import com.anthropic.models.beta.messages.BetaMessage;
 import com.anthropic.models.beta.messages.StructuredMessage;
 import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
 import com.anthropic.services.blocking.beta.MessageService;
+import com.payment.support_agent.telemetry.ClaudeMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import com.payment.support_agent.model.Recommendation;
 import com.payment.support_agent.support.ClaimReviewer.Review;
 import java.util.UUID;
@@ -28,7 +31,8 @@ class ClaimReviewerTest {
 	private final AnthropicClient claude = mock(AnthropicClient.class, Answers.RETURNS_DEEP_STUBS);
 	private final MessageService messages = mock(MessageService.class);
 	private final PaymentClient paymentClient = mock(PaymentClient.class);
-	private final ClaimReviewer claimReviewer = new ClaimReviewer(claude, paymentClient);
+	private final ClaimReviewer claimReviewer = new ClaimReviewer(claude, paymentClient,
+			new ClaudeMetrics(ObservationRegistry.NOOP, new SimpleMeterRegistry()));
 
 	@BeforeEach
 	void useStandIns() {

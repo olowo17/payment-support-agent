@@ -5,6 +5,7 @@ import com.anthropic.models.beta.AnthropicBeta;
 import com.anthropic.models.beta.messages.*;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.payment.support_agent.model.Recommendation;
+import com.payment.support_agent.telemetry.ClaudeMetrics;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -45,6 +46,7 @@ public class ClaimReviewer {
 
 	private final AnthropicClient claude;
 	private final PaymentClient paymentClient;
+	private final ClaudeMetrics claudeMetrics;
 
 	/** Saves a recommendation on the claim. It never decides the claim. */
 	public String review(UUID claimId) {
@@ -64,7 +66,8 @@ public class ClaimReviewer {
 				.outputConfig(Review.class, BetaOutputConfig.Effort.MEDIUM)
 				.build();
 
-		StructuredMessage<Review> reply = claude.beta().messages().create(request);
+		StructuredMessage<Review> reply = claudeMetrics.measureCall("review",
+				() -> claude.beta().messages().create(request), StructuredMessage::usage);
 		if (!BetaStopReason.END_TURN.equals(reply.stopReason().orElse(null))) {
 			return NO_REVIEW;
 		}
