@@ -42,3 +42,8 @@ evals/results/
 
 ### Private notes ###
 WORK-SUMMARY.md
+
+### Terraform ###
+.terraform/
+*.tfstate
+*.tfstate.*
