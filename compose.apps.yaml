@@ -1,0 +1,32 @@
+# Runs both apps in Docker, next to the database in compose.yaml
+services:
+  payment-service:
+    build:
+      context: .
+      args:
+        APP: payment-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payments
+      SPRING_DATASOURCE_USERNAME: payments
+      SPRING_DATASOURCE_PASSWORD: local-only
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  support-agent:
+    build:
+      context: .
+      args:
+        APP: support-agent
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/support
+      PAYMENT_SERVICE_URL: http://payment-service:8080
+      # Taken from your terminal, if you have set it
+      ANTHROPIC_API_KEY:
+    ports:
+      - "8081:8081"
+    depends_on:
+      - payment-service
+      - postgres

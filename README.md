@@ -46,6 +46,17 @@ The chat and the claim reviewer need a Claude Console account with credit. Every
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
+### Run it in Docker
+
+This runs both apps as Docker images, with the same database. Stop the apps first if they're already running.
+
+```bash
+./gradlew bootJar
+docker compose -f compose.yaml -f compose.apps.yaml up --build
+```
+
+Here, Claude needs an `ANTHROPIC_API_KEY`, because a container can't use your `ant` login.
+
 ## Test users
 
 Log in with Basic Auth. Both apps have the same users, and every password is `local-only`.

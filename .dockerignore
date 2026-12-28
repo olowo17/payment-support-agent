@@ -1,0 +1,3 @@
+# Send Docker only the built apps
+*
+!*/build/libs/*-SNAPSHOT.jar

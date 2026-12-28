@@ -7,6 +7,10 @@ services:
       POSTGRES_PASSWORD: local-only
     ports:
       - "5433:5432"
+    healthcheck:
+      test: pg_isready -h localhost -U payments
+      interval: 2s
+      retries: 15
     volumes:
       # Runs once, when the database is first created
       - ./postgres:/docker-entrypoint-initdb.d:ro
