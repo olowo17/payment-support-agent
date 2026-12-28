@@ -27,14 +27,18 @@ resource "aws_security_group" "load_balancer" {
   vpc_id      = data.aws_vpc.default.id
 }
 
-# The only way in from the internet
-resource "aws_vpc_security_group_ingress_rule" "me_to_load_balancer" {
+# AWS keeps this list of CloudFront's own addresses
+data "aws_ec2_managed_prefix_list" "cloudfront" {
+  name = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "cloudfront_to_load_balancer" {
   security_group_id = aws_security_group.load_balancer.id
-  description       = "My own internet address only"
+  description       = "From CloudFront only"
   ip_protocol       = "tcp"
-  from_port         = 8080
-  to_port           = 8081
-  cidr_ipv4         = "${var.my_ip}/32"
+  from_port         = 80
+  to_port           = 80
+  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
 }
 
 resource "aws_vpc_security_group_egress_rule" "load_balancer_to_apps" {

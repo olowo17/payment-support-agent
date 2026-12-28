@@ -1,4 +1,4 @@
-# The addresses of the apps
-output "app_urls" {
-  value = { for name, app in local.apps : name => "http://${aws_lb.main.dns_name}:${app.port}" }
+# The address of both apps
+output "app_url" {
+  value = "https://${aws_cloudfront_distribution.main.domain_name}"
 }

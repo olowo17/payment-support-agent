@@ -140,7 +140,7 @@ resource "aws_ecs_service" "payment_service" {
   }
 
   depends_on = [
-    aws_lb_listener.app,
+    aws_lb_listener.main,
     aws_iam_role_policy_attachment.start_app,
     aws_iam_role_policy.read_secrets,
   ]
@@ -179,5 +179,5 @@ resource "aws_ecs_service" "support_agent" {
   }
 
   # It can only find payment-service if that started first
-  depends_on = [aws_ecs_service.payment_service]
+  depends_on = [aws_ecs_service.payment_service, aws_lb_listener_rule.support_agent]
 }
