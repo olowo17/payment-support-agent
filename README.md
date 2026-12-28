@@ -133,7 +133,7 @@ The reply includes a `conversationId`. Send it with your next message to carry o
 
 ## Check Claude's answers
 
-The tests use a stand-in for Claude, so they don't show how good its answers are. The evals do: they ask the real agent the 16 questions in `evals/src/main/resources/cases.json` and mark the answers. They need Docker, and an account with credit.
+The tests use a stand-in for Claude, so they don't show how good its answers are. The evals do: they ask the real agent the 21 questions in `evals/src/main/resources/cases.json` and mark the answers. They need Docker, and an account with credit.
 
 ```bash
 ./gradlew :evals:run                                   # all of them
@@ -145,7 +145,7 @@ They start fresh copies of both apps with their own database, so they don't touc
 - **Our code** checks that the right refund claims were made, no money moved, and no payment IDs were shown.
 - **A second Claude model** reads the conversation and answers one yes/no question about it.
 
-Read the conversations and marks in `evals/results/report.md`. No real answers have been marked yet.
+Read the conversations and marks in `evals/results/report.md`.
 
 The claim reviewer has no evals yet. To check it by hand, claim a refund for one of Dan's payments, then ask for a review as `sam`. The advice should be `APPROVE`. If Dan claims his other payment too, the advice for that one should be `REJECT`.
 
