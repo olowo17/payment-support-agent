@@ -25,7 +25,7 @@ public class SecurityConfig {
 						// Anything new stays closed until someone adds a rule for it
 						.anyRequest().denyAll())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-				// Fine for tools like Postman. Turn this back on before adding a web page.
+				// Safe to leave off: the page adds the login to each request itself, so another site can't use it
 				.csrf(csrf -> csrf.disable())
 				.build();
 	}

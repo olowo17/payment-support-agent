@@ -1,18 +1,34 @@
-# The front door: a free https address, which passes requests on to the load balancer
+# The front door: a free https address, which passes requests on to the load balancer.
+# It's kept here because a new one gets a new address, and the logins only work with this one.
+# So it stays when the apps are switched off, and it costs nothing while it waits
 resource "aws_cloudfront_distribution" "main" {
   comment     = "payment-support-agent"
-  enabled     = true
+  enabled     = var.apps_online
   price_class = "PriceClass_100"
 
   origin {
     origin_id   = "load-balancer"
-    domain_name = aws_lb.main.dns_name
+    domain_name = var.apps_online ? data.aws_lb.apps[0].dns_name : "example.com"
 
-    vpc_origin_config {
-      vpc_origin_id = aws_cloudfront_vpc_origin.load_balancer.id
+    dynamic "vpc_origin_config" {
+      for_each = aws_cloudfront_vpc_origin.load_balancer
+      content {
+        vpc_origin_id = vpc_origin_config.value.id
 
-      # Claude can take a while to answer. This is the longest CloudFront allows
-      origin_read_timeout = 120
+        # Claude can take a while to answer. This is the longest CloudFront allows
+        origin_read_timeout = 120
+      }
+    }
+
+    # CloudFront always needs somewhere to point, even while it's switched off
+    dynamic "custom_origin_config" {
+      for_each = var.apps_online ? [] : ["off"]
+      content {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
     }
   }
 
@@ -44,13 +60,26 @@ resource "aws_cloudfront_distribution" "main" {
   viewer_certificate {
     cloudfront_default_certificate = true
   }
+
+  # Deleting it would lose the address for good
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Made in the infra folder
+data "aws_lb" "apps" {
+  count = var.apps_online ? 1 : 0
+  name  = "payment-support-agent"
 }
 
 # A private way from CloudFront to the load balancer
 resource "aws_cloudfront_vpc_origin" "load_balancer" {
+  count = var.apps_online ? 1 : 0
+
   vpc_origin_endpoint_config {
     name                   = "payment-support-agent"
-    arn                    = aws_lb.main.arn
+    arn                    = data.aws_lb.apps[0].arn
     http_port              = 80
     https_port             = 443
     origin_protocol_policy = "http-only"
@@ -61,8 +90,10 @@ resource "aws_cloudfront_vpc_origin" "load_balancer" {
     }
   }
 
-  # CloudFront needs something to connect to
-  depends_on = [aws_lb_listener.main]
+  # When it goes away, the front door lets go of it first. AWS won't delete it while it's in use
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # Turns everyone else away before they reach the apps. The exception is Claude, which can only

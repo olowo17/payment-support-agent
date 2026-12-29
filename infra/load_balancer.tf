@@ -19,10 +19,10 @@ resource "aws_lb_target_group" "app" {
   vpc_id               = data.aws_vpc.default.id
   deregistration_delay = 30
 
-  # "Please log in" means the app is up
+  # The web page, or "please log in", means the app is up
   health_check {
     path    = "/"
-    matcher = "401"
+    matcher = "200,401"
   }
 }
 
@@ -38,14 +38,14 @@ resource "aws_lb_listener" "main" {
   }
 }
 
-# ...except for the chat and the claim reviewer
+# ...except for the web page, the chat and the claim reviewer
 resource "aws_lb_listener_rule" "support_agent" {
   listener_arn = aws_lb_listener.main.arn
   priority     = 1
 
   condition {
     path_pattern {
-      values = ["/support/*", "/refund-claims/*/review"]
+      values = ["/", "/page/*", "/support/*", "/refund-claims/*/review"]
     }
   }
 

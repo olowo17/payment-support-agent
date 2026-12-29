@@ -23,8 +23,6 @@ jobs:
       contents: read
       # Lets GitHub prove to AWS who it is
       id-token: write
-    env:
-      TF_VAR_my_ip: ${{ secrets.MY_IP }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6

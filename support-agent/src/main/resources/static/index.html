@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Payment support</title>
+	<link rel="icon" href="/page/icon.svg">
+	<link rel="stylesheet" href="/page/style.css">
+	<script src="/page/auth0-spa-js-2.32.0.js" defer></script>
+	<script src="/page/app.js" defer></script>
+</head>
+<body>
+<header>
+	<h1>Payment support</h1>
+	<div id="who" hidden><span id="name"></span> <button id="log-out" class="quiet">Log out</button></div>
+</header>
+
+<main>
+	<p id="problem" role="alert" hidden></p>
+
+	<section id="welcome" class="card" hidden>
+		<h2>Ask about your payments</h2>
+		<p>See what you've paid, ask why something happened, or ask for a refund. A person decides every refund.</p>
+		<button id="log-in" hidden>Log in</button>
+		<form id="test-log-in" hidden>
+			<label>Test user <input name="username" autocomplete="username" required></label>
+			<label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+			<button>Log in</button>
+		</form>
+	</section>
+
+	<div id="customer" hidden>
+		<section>
+			<h2>Your payments</h2>
+			<ul id="payments"></ul>
+		</section>
+		<section id="chat" class="card">
+			<h2>Ask a question</h2>
+			<div id="messages" aria-live="polite"></div>
+			<form id="ask">
+				<label for="message" class="hidden-label">Your message</label>
+				<textarea id="message" rows="2" maxlength="2000" placeholder="Why was I charged twice?" required></textarea>
+				<button>Send</button>
+			</form>
+		</section>
+	</div>
+
+	<section id="staff" hidden>
+		<div class="title-row">
+			<h2>Refunds waiting for a decision</h2>
+			<button id="refresh" class="quiet">Refresh</button>
+		</div>
+		<p id="no-claims" hidden>Nothing is waiting.</p>
+		<ul id="claims"></ul>
+	</section>
+</main>
+</body>
+</html>

@@ -5,16 +5,32 @@ A payment service with a support agent that uses Claude to answer customers' que
 - **A refund sent twice pays only once.**
 - **Claude never moves money.** It can look up payments and ask for a refund, but a person approves every claim.
 
-Built with Java 25, Spring Boot, PostgreSQL and the Anthropic Java SDK.
+Customers and staff log in with Auth0. The payment tools are offered over MCP, so other AI apps, such as Claude on the web, can use them too.
+
+Built with Java 25, Spring Boot, PostgreSQL and the Anthropic Java SDK. It runs on AWS, set up with Terraform and deployed from GitHub.
 
 There are two apps:
 
 | App | Port | What it does |
 |---|---|---|
 | `payment-service` | 8080 | Payments, refunds, claims and the ledger. It knows nothing about Claude |
-| `support-agent` | 8081 | The chat and the claim reviewer. It uses Claude, and calls `payment-service` for everything about payments |
+| `support-agent` | 8081 | The web page, the chat and the claim reviewer. It uses Claude, and calls `payment-service` for everything about payments |
 
-Each has its own database, on the same PostgreSQL server.
+Each has its own database. The agent can't read the payments database.
+
+```
+  Customers and staff          Claude on the web
+          |                            |
+          v                            v
+  CloudFront (HTTPS) and a load balancer: one address for both apps
+          |                            |
+          | web page, chat, reviews    | everything else
+          v                            v
+    support-agent  -- MCP, REST -->  payment-service
+       |       |                       |
+       v       v                       v
+   Claude   its database            its database
+```
 
 ## Run it
 
@@ -40,6 +56,8 @@ To start again with fresh example data, stop both apps, run the command below, t
 docker compose down -v
 ```
 
+Then open http://localhost:8081 and log in as one of the test users below.
+
 The chat and the claim reviewer need a Claude Console account with credit. Everything else works without one. Do this before you start `support-agent`:
 
 ```bash
@@ -59,7 +77,7 @@ Here, Claude needs an `ANTHROPIC_API_KEY`, because a container can't use your `a
 
 ## Test users
 
-Log in with Basic Auth. Both apps have the same users, and every password is `local-only`.
+Log in on the web page, or with Basic Auth. Both apps have the same users, and every password is `local-only`.
 
 | User | Role | Their example payment |
 |---|---|---|
@@ -104,6 +122,7 @@ Claude on the web can use the same payment tools. In Claude, add a custom connec
 
 | Request | Who | What it does |
 |---|---|---|
+| `GET /` | Anyone | The web page. Customers see their payments and the chat, staff see the claims |
 | `POST /support/chat` | Customer | Ask the support agent a question |
 | `POST /refund-claims/{claimId}/review` | Staff | Ask Claude for advice on a claim |
 
@@ -134,6 +153,8 @@ curl -u sam:local-only -X POST http://localhost:8080/refund-claims/CLAIM_ID/appr
 Approve it again and it still pays only once.
 
 ## Talk to the agent
+
+Use the web page, or the command line:
 
 ```bash
 curl -u dan:local-only http://localhost:8081/support/chat \
@@ -190,6 +211,29 @@ The claim reviewer has no evals yet. To check it by hand, claim a refund for one
 - **Limits:** a customer can send 20 messages an hour, and Claude sees only the last 10 turns of a conversation. Both keep the cost down.
 - **Reviewer:** our code gathers the facts, and Claude answers `APPROVE`, `REJECT` or `UNSURE`. It's only advice.
 
+## Put it online
+
+Everything online is described in `infra`, using Terraform:
+
+| Folder | What it creates | Applied |
+|---|---|---|
+| `infra/setup` | The HTTPS address, the image stores, a place for Claude's API key, and access for GitHub | By hand |
+| `infra/auth0` | The logins and their roles | By hand |
+| `infra` | The network, databases, load balancer and both apps | By the Deploy button |
+
+To deploy, go to **Actions → Deploy → Run workflow** in GitHub. It runs the tests, builds an image for each app, and tells AWS to run them. GitHub gets short-lived access to AWS, so no AWS password is saved there.
+
+Only one IP address can open the apps, plus Claude for the payment tools. To use your own accounts, change the AWS account number, Auth0 domain and web address in these files first.
+
+To switch everything off but keep the address, so the logins still work next time:
+
+```bash
+terraform -chdir=infra/setup apply -var apps_online=false
+terraform -chdir=infra destroy     # also deletes the online databases
+```
+
+To switch it back on, deploy, then run `terraform -chdir=infra/setup apply`.
+
 ## Run the tests
 
 ```bash
@@ -200,5 +244,8 @@ Docker must be running. The tests use their own temporary database, and never ca
 
 ## Before this could go live
 
-- Replace the test users with real accounts, and use HTTPS.
+- Open it to more than one IP address.
+- Add a second login step for staff, and let customers sign up and reset their password.
+- Connect a real payment provider. Refunds here only change this project's own records.
+- Run more than one copy of each app and database.
 - Decide whether staff should still be able to refund without a claim. Direct refunds don't record who made them.

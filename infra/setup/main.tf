@@ -1,4 +1,4 @@
-# Things that stay when the apps are switched off. Run by hand, once
+# Things that stay when the apps are switched off. Run by hand
 
 terraform {
   required_version = ">= 1.11"

@@ -1,4 +1,7 @@
 locals {
+  # From infra/setup. Both apps have it in application-auth0.yaml too
+  app_url = "https://d3411ernmmkxp7.cloudfront.net"
+
   users = {
     alice = "customer"
     ben   = "customer"
@@ -77,7 +80,7 @@ resource "auth0_resource_server" "payments" {
   name = "Payment support"
 
   # Claude will ask for a token with this exact address
-  identifier     = "https://d3411ernmmkxp7.cloudfront.net/mcp"
+  identifier     = "${local.app_url}/mcp"
   signing_alg    = "RS256"
   token_lifetime = 3600
 
@@ -120,10 +123,34 @@ resource "auth0_client" "claude" {
   }
 }
 
+# The web page. People log in on Auth0's page and are sent back to ours
+resource "auth0_client" "web" {
+  name                = "Web page"
+  app_type            = "spa"
+  oidc_conformant     = true
+  grant_types         = ["authorization_code", "refresh_token"]
+  callbacks           = ["${local.app_url}/"]
+  allowed_logout_urls = ["${local.app_url}/"]
+  web_origins         = [local.app_url]
+
+  jwt_configuration {
+    alg = "RS256"
+  }
+
+  # People log in again each day
+  refresh_token {
+    rotation_type       = "rotating"
+    expiration_type     = "expiring"
+    token_lifetime      = 86400
+    idle_token_lifetime = 28800
+    leeway              = 30
+  }
+}
+
 # Which apps these people can log in to
 resource "auth0_connection_clients" "users" {
   connection_id   = auth0_connection.users.id
-  enabled_clients = [auth0_client.terminal.id, auth0_client.claude.id]
+  enabled_clients = [auth0_client.terminal.id, auth0_client.claude.id, auth0_client.web.id]
 }
 
 # Auth0 comes with its own list of people and Google login, and adds them to every new app.
@@ -140,7 +167,7 @@ resource "auth0_connection_clients" "built_in" {
   enabled_clients = []
 
   # Auth0 adds each app when it's created, so this has to come after
-  depends_on = [auth0_client.terminal, auth0_client.claude]
+  depends_on = [auth0_client.terminal, auth0_client.claude, auth0_client.web]
 }
 
 # They already exist, so take them over instead of creating them

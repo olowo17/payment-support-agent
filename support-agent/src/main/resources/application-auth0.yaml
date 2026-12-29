@@ -7,3 +7,12 @@ spring:
           issuer-uri: https://dev-wg636kr2q0xp6dpc.us.auth0.com/
           # What they must be for. The same address as in infra/auth0
           audiences: https://d3411ernmmkxp7.cloudfront.net/mcp
+
+page:
+  # Online, both apps share one address
+  payment-service-url: ""
+  auth0:
+    domain: dev-wg636kr2q0xp6dpc.us.auth0.com
+    # From infra/auth0. It isn't a secret
+    client-id: 4nJfULlNAY4xppFOXRZe2XueDGPD0wHn
+    audience: ${spring.security.oauth2.resourceserver.jwt.audiences}

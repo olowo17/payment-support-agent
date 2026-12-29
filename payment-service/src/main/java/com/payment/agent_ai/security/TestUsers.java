@@ -13,6 +13,9 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /** Made-up users for local use: the customers from SeedData, and sam from the support team. */
 @Configuration
@@ -22,7 +25,19 @@ public class TestUsers {
 	/** Spring adds this to the rules in SecurityConfig. */
 	@Bean
 	Customizer<HttpSecurity> passwordLogin() {
-		return http -> http.httpBasic(Customizer.withDefaults());
+		return http -> http.httpBasic(Customizer.withDefaults()).cors(Customizer.withDefaults());
+	}
+
+	/** Lets the web page on port 8081 call this app. Online, both share one address, so it isn't needed. */
+	@Bean
+	CorsConfigurationSource corsConfigurationSource() {
+		CorsConfiguration page = new CorsConfiguration();
+		page.addAllowedOrigin("http://localhost:8081");
+		page.addAllowedMethod("*");
+		page.addAllowedHeader("*");
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", page);
+		return source;
 	}
 
 	@Bean

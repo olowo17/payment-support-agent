@@ -11,3 +11,8 @@ output "api" {
 output "claude_client_id" {
   value = auth0_client.claude.id
 }
+
+# Goes in application-auth0.yaml in support-agent. It isn't a secret either
+output "web_client_id" {
+  value = auth0_client.web.id
+}

@@ -20,6 +20,10 @@ spring:
 payment-service:
   url: http://localhost:8080
 
+# Where the web page finds payment-service. The page runs in the browser, so it's always localhost here
+page:
+  payment-service-url: http://localhost:8080
+
 # Metrics, logs and traces are only sent with the telemetry profile
 management:
   otlp:
