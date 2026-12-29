@@ -120,9 +120,3 @@ terraform -chdir=infra destroy   # also deletes the online databases
 ```
 
 To switch them back on, deploy, then run `terraform -chdir=infra/setup apply`.
-
-## Not ready for real customers
-
-- Refunds only change this project's own records. There's no real payment provider.
-- There's no sign-up, password reset or second login step.
-- Staff can still refund without a claim, and those refunds don't record who made them.
