@@ -1,9 +1,11 @@
 package com.payment.agent_ai.security;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -71,6 +73,17 @@ class Auth0LoginTest {
 	@Test
 	void theTestPasswordNoLongerWorks() throws Exception {
 		mockMvc.perform(get("/payments").with(httpBasic("dan", "local-only"))).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void otherAppsCanFindOutHowToLogIn() throws Exception {
+		mockMvc.perform(post("/mcp")).andExpect(status().isUnauthorized())
+				.andExpect(header().string("WWW-Authenticate", containsString("resource_metadata=\""
+						+ "https://d3411ernmmkxp7.cloudfront.net/.well-known/oauth-protected-resource/mcp\"")));
+
+		mockMvc.perform(get("/.well-known/oauth-protected-resource/mcp")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.resource").value("https://d3411ernmmkxp7.cloudfront.net/mcp"))
+				.andExpect(jsonPath("$.authorization_servers[0]").value(containsString("auth0.com")));
 	}
 
 	private void tokenFor(String id, String role) {

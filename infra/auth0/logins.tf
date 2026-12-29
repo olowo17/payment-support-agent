@@ -80,6 +80,9 @@ resource "auth0_resource_server" "payments" {
   identifier     = "https://d3411ernmmkxp7.cloudfront.net/mcp"
   signing_alg    = "RS256"
   token_lifetime = 3600
+
+  # Lets Claude stay logged in when a token runs out
+  allow_offline_access = true
 }
 
 # Lets us log in and get a token from the terminal
@@ -95,10 +98,32 @@ resource "auth0_client" "terminal" {
   }
 }
 
+# Lets Claude use the payment tools for someone who has logged in
+resource "auth0_client" "claude" {
+  name            = "Claude"
+  app_type        = "native"
+  oidc_conformant = true
+  grant_types     = ["authorization_code", "refresh_token"]
+  callbacks       = ["https://claude.ai/api/mcp/auth_callback"]
+
+  jwt_configuration {
+    alg = "RS256"
+  }
+
+  # After 7 days, Claude has to ask you to log in again. Each refresh token works only once
+  refresh_token {
+    rotation_type       = "rotating"
+    expiration_type     = "expiring"
+    token_lifetime      = 604800
+    idle_token_lifetime = 259200
+    leeway              = 30
+  }
+}
+
 # Which apps these people can log in to
 resource "auth0_connection_clients" "users" {
   connection_id   = auth0_connection.users.id
-  enabled_clients = [auth0_client.terminal.id]
+  enabled_clients = [auth0_client.terminal.id, auth0_client.claude.id]
 }
 
 # Auth0 comes with its own list of people and Google login, and adds them to every new app.
@@ -115,7 +140,7 @@ resource "auth0_connection_clients" "built_in" {
   enabled_clients = []
 
   # Auth0 adds each app when it's created, so this has to come after
-  depends_on = [auth0_client.terminal]
+  depends_on = [auth0_client.terminal, auth0_client.claude]
 }
 
 # They already exist, so take them over instead of creating them

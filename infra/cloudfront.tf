@@ -65,16 +65,28 @@ resource "aws_cloudfront_vpc_origin" "load_balancer" {
   depends_on = [aws_lb_listener.main]
 }
 
-# Turns everyone else away before they reach the apps
+# Turns everyone else away before they reach the apps. The exception is Claude, which can only
+# reach the payment tools and the page that says how to log in. It still needs a login after that.
+# Its addresses are listed at https://platform.claude.com/docs/en/api/ip-addresses
 resource "aws_cloudfront_function" "only_me" {
   name    = "payment-support-agent-only-me"
   runtime = "cloudfront-js-2.0"
   code    = <<-EOT
     function handler(event) {
-      if (event.viewer.ip !== '${var.my_ip}') {
-        return { statusCode: 403, statusDescription: 'Forbidden' };
+      var uri = event.request.uri;
+      var ip = event.viewer.ip;
+      var n = ip.split('.').map(Number);
+
+      var isMe = ip === '${var.my_ip}';
+      // 160.79.104.0/21 and 153.61.216.0/21
+      var isClaude = (n[0] === 160 && n[1] === 79 && n[2] >= 104 && n[2] <= 111)
+        || (n[0] === 153 && n[1] === 61 && n[2] >= 216 && n[2] <= 223);
+      var isForClaude = uri === '/mcp' || uri.startsWith('/.well-known/oauth-protected-resource');
+
+      if (isMe || (isClaude && isForClaude)) {
+        return event.request;
       }
-      return event.request;
+      return { statusCode: 403, statusDescription: 'Forbidden' };
     }
   EOT
 }

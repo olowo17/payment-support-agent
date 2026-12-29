@@ -80,6 +80,8 @@ curl -H "Authorization: Bearer $TOKEN" https://YOUR-ADDRESS/payments
 
 The logins are set up in `infra/auth0`.
 
+Claude on the web can use the same payment tools. In Claude, add a custom connector with the address `https://YOUR-ADDRESS/mcp`, choose OAuth with your own client, and enter the `claude_client_id` from `infra/auth0`. Then log in as one of the customers.
+
 ## Endpoints
 
 `payment-service`, on http://localhost:8080:
