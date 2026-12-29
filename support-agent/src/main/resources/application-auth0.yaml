@@ -1,0 +1,9 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Who makes the tokens. The slash at the end matters
+          issuer-uri: https://dev-wg636kr2q0xp6dpc.us.auth0.com/
+          # What they must be for. The same address as in infra/auth0
+          audiences: https://d3411ernmmkxp7.cloudfront.net/mcp

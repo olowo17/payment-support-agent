@@ -4,11 +4,11 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
+/** What each person can do. How they log in is set in TestUsers and Auth0Login. */
 @Configuration
 public class SecurityConfig {
 
@@ -24,7 +24,6 @@ public class SecurityConfig {
 						.requestMatchers("/mcp").hasRole("CUSTOMER")
 						// Anything new stays closed until someone adds a rule for it
 						.anyRequest().denyAll())
-				.httpBasic(Customizer.withDefaults())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				// Fine for tools like Postman. Turn this back on before adding a web page.
 				.csrf(csrf -> csrf.disable())

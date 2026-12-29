@@ -4,6 +4,9 @@ import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -13,7 +16,14 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 
 /** Made-up users for local use: the customers from SeedData, and sam from the support team. */
 @Configuration
+@Profile("!auth0")
 public class TestUsers {
+
+	/** Spring adds this to the rules in SecurityConfig. */
+	@Bean
+	Customizer<HttpSecurity> passwordLogin() {
+		return http -> http.httpBasic(Customizer.withDefaults());
+	}
 
 	@Bean
 	PasswordEncoder passwordEncoder() {

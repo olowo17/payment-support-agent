@@ -70,6 +70,16 @@ Log in with Basic Auth. Both apps have the same users, and every password is `lo
 | `ella` | Customer | £120, still pending |
 | `sam` | Staff | None |
 
+### Real logins
+
+Online, both apps run with the `auth0` profile. It switches the test users off, and people log in with Auth0 instead. Each request then carries a token, which says who they are and whether they're a customer or staff:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://YOUR-ADDRESS/payments
+```
+
+The logins are set up in `infra/auth0`.
+
 ## Endpoints
 
 `payment-service`, on http://localhost:8080:

@@ -27,6 +27,6 @@ management:
       export:
         enabled: false
 
-# For the made-up users in TestUsers. Never deploy with these.
+# For the made-up users in TestUsers. The auth0 profile switches them off, so always deploy with it.
 test-users:
   password: local-only

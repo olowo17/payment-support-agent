@@ -5,15 +5,16 @@ locals {
     payment-service = {
       port = 8080
       settings = {
-        # Loads the example payments
-        SPRING_PROFILES_ACTIVE = "seed"
+        # Loads the example payments, and logs people in with Auth0
+        SPRING_PROFILES_ACTIVE = "seed,auth0"
       }
       secrets = {}
     }
     support-agent = {
       port = 8081
       settings = {
-        PAYMENT_SERVICE_URL = "http://payment-service:8080"
+        PAYMENT_SERVICE_URL    = "http://payment-service:8080"
+        SPRING_PROFILES_ACTIVE = "auth0"
       }
       secrets = {
         # Created in the setup folder
