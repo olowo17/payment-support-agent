@@ -14,6 +14,7 @@ import com.payment.agent_ai.model.PaymentStatus;
 import com.payment.agent_ai.service.PaymentQueryService;
 import com.payment.agent_ai.service.PaymentService;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,17 @@ class PaymentMcpToolsTest {
                                 .andExpect(jsonPath("$.result.isError").value(true))
                                 .andExpect(content().string(containsString("Something went wrong")))
                                 .andExpect(content().string(not(containsString("SQL"))));
+        }
+
+        @Test
+        void aBadPaymentIdGetsAMessageTheAiCanUse() throws Exception {
+                for (String tool : List.of("get_timeline", "request_refund")) {
+                        callTool("dan", tool, """
+                                        {"paymentId": "order-1004", "amount": 35.00, "reason": "Charged twice"}""")
+                                        .andExpect(jsonPath("$.result.isError").value(true))
+                                        .andExpect(content().string(containsString("Use the paymentId from find_payments")))
+                                        .andExpect(content().string(not(containsString("java"))));
+                }
         }
 
         @Test
